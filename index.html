@@ -1,0 +1,1359 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#14532d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Atendimentos Luana">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2314532d'/%3E%3Cpath d='M50 78c-16-10-26-20-26-33 0-8 6-14 13-14 5 0 10 3 13 7 3-4 8-7 13-7 7 0 13 6 13 14 0 13-10 23-26 33z' fill='%23f7f3ea'/%3E%3C/svg%3E">
+<title>Atendimentos Luana</title>
+<style>
+:root{
+  --bg:#f4f6f1; --surface:#ffffff; --surface2:#eef3ea; --ink:#1c2b21; --muted:#5c6f61;
+  --brand:#14532d; --brand2:#1e6b3c; --accent:#c96f4a; --accent-soft:#fbeee6;
+  --wa:#1faa55; --line:#dde5da; --danger:#b3372f; --warn-bg:#fff6e0; --warn-line:#e8cf8a;
+  --ok-bg:#e7f4ea; --radius:16px; --shadow:0 2px 10px rgba(20,60,35,.08);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-size:16px;line-height:1.45;padding-bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;color:var(--brand);margin:0}
+h1{font-size:1.55rem;line-height:1.2} h2{font-size:1.25rem;margin:1.2rem 0 .6rem} h3{font-size:1.05rem}
+p{margin:.4rem 0} .muted{color:var(--muted)} .small{font-size:.88rem} .tiny{font-size:.8rem}
+a{color:var(--brand2)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #7fb98e;outline-offset:2px;border-radius:6px}
+.topbar{position:sticky;top:0;z-index:20;background:rgba(244,246,241,.96);backdrop-filter:blur(6px);
+  border-bottom:1px solid var(--line);padding:.65rem 1rem;display:flex;align-items:center;gap:.7rem}
+.topbar .mark{width:38px;height:38px;border-radius:11px;background:var(--brand);display:grid;place-items:center;flex:none}
+.topbar .mark svg{width:22px;height:22px}
+.topbar .t{font-family:Georgia,serif;font-size:1.08rem;color:var(--brand);line-height:1.15}
+.topbar .d{font-size:.82rem;color:var(--muted);text-transform:capitalize}
+.topbar .sp{flex:1}
+main{max-width:760px;margin:0 auto;padding:1rem .9rem 2rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:1rem;margin:.7rem 0}
+.card.hero{background:linear-gradient(150deg,#175c33,#0f4023);color:#f2f7f0;border:none}
+.card.hero h2,.card.hero h3{color:#fff;margin-top:0}
+.card.hero .muted{color:#cfe3d2}
+.card.warn{background:var(--warn-bg);border-color:var(--warn-line)}
+.card.soft{background:var(--surface2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:48px;
+  padding:.6rem 1.05rem;border-radius:12px;border:1px solid var(--brand);background:var(--brand);
+  color:#fff;font-weight:600;text-decoration:none;text-align:center}
+.btn:active{transform:translateY(1px)}
+.btn.ghost{background:var(--surface);color:var(--brand)}
+.btn.soft{background:var(--surface2);color:var(--brand);border-color:var(--line)}
+.btn.wa{background:var(--wa);border-color:var(--wa);color:#fff}
+.btn.danger{background:var(--surface);color:var(--danger);border-color:#e3b3ae}
+.btn.small{min-height:42px;padding:.4rem .8rem;font-size:.92rem;border-radius:10px}
+.btn.block{width:100%}
+.btnrow{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:.7rem}
+.btnrow .btn{flex:1 1 auto}
+.chip{display:inline-block;padding:.12rem .55rem;border-radius:999px;background:var(--surface2);
+  color:var(--brand);font-size:.8rem;font-weight:600;border:1px solid var(--line)}
+.chip.paid{background:var(--ok-bg)} .chip.pending{background:var(--warn-bg);border-color:var(--warn-line)}
+.chip.miss{background:#fbe9e7;color:var(--danger);border-color:#eec4c0}
+.field{margin:.75rem 0}
+.field label{display:block;font-weight:600;margin-bottom:.3rem;font-size:.95rem}
+.field .hint{font-weight:400;color:var(--muted);font-size:.85rem}
+input[type=text],input[type=tel],input[type=email],input[type=number],input[type=date],
+input[type=time],input[type=month],input[type=password],select,textarea{
+  width:100%;min-height:50px;padding:.65rem .8rem;border:1px solid #c4d2c2;border-radius:12px;background:#fff}
+textarea{min-height:96px;resize:vertical}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+@media(max-width:420px){.grid2{grid-template-columns:1fr 1fr;gap:.55rem}}
+.checkrow{display:flex;align-items:center;gap:.6rem;min-height:48px;padding:.35rem .2rem;cursor:pointer}
+.checkrow input[type=checkbox]{width:26px;height:26px;accent-color:var(--brand2);flex:none;margin:0}
+.session{border:1px solid var(--line);border-radius:14px;padding:.85rem;margin:.6rem 0;background:#fff}
+.session.done{background:var(--ok-bg)} .session.missed{background:#fdf1f0} .session.cancelled{opacity:.65}
+.session .head{display:flex;gap:.6rem;align-items:flex-start}
+.session .time{font-weight:700;color:var(--brand);white-space:nowrap}
+.session .who{font-weight:650}
+.session .meta{color:var(--muted);font-size:.88rem}
+.checks{display:flex;flex-wrap:wrap;gap:.2rem 1.1rem;border-top:1px dashed var(--line);margin-top:.5rem;padding-top:.35rem}
+details{margin-top:.45rem}
+summary{min-height:42px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--brand2)}
+.empty{text-align:center;padding:1.6rem 1rem}
+.empty .big{font-family:Georgia,serif;font-size:1.2rem;color:var(--brand);margin-bottom:.35rem}
+.bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);
+  display:flex;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+.bottomnav button{flex:1;background:none;border:none;min-height:62px;padding:.45rem .1rem .4rem;
+  display:flex;flex-direction:column;align-items:center;gap:.15rem;font-size:.78rem;font-weight:600;color:var(--muted)}
+.bottomnav button svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bottomnav button.on{color:var(--brand)}
+.bottomnav button.on svg{stroke:var(--brand2)}
+.menuitem{display:flex;align-items:center;gap:.8rem;width:100%;text-align:left;background:#fff;border:1px solid var(--line);
+  border-radius:14px;padding:1rem;margin:.55rem 0;min-height:64px;box-shadow:var(--shadow)}
+.menuitem .mt{font-weight:650;color:var(--brand)} .menuitem .md{color:var(--muted);font-size:.88rem}
+.menuitem .arrow{margin-left:auto;color:var(--muted);font-size:1.2rem}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin:.7rem 0}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:.9rem;box-shadow:var(--shadow)}
+.kpi .v{font-size:1.35rem;font-weight:750;color:var(--brand)} .kpi .l{color:var(--muted);font-size:.86rem}
+.listrow{display:flex;gap:.6rem;align-items:center;padding:.65rem 0;border-bottom:1px solid var(--line)}
+.listrow:last-child{border-bottom:none}
+.overlay{position:fixed;inset:0;z-index:60;background:rgba(18,38,24,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheetbox{background:var(--bg);width:100%;max-width:620px;max-height:94dvh;overflow:auto;border-radius:22px 22px 0 0;
+  padding:1.4rem 1.15rem calc(1.4rem + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+@media(min-width:640px){.overlay{align-items:center}.sheetbox{border-radius:22px}}
+.welcome{text-align:center;padding-top:.6rem}
+.welcome .heart{width:74px;height:74px;margin:0 auto 1rem;border-radius:22px;background:var(--brand);display:grid;place-items:center}
+.welcome .heart svg{width:42px;height:42px}
+.steps{display:flex;gap:.4rem;justify-content:center;margin:.9rem 0}
+.steps i{width:26px;height:5px;border-radius:99px;background:#cfdccf;display:block}
+.steps i.on{background:var(--brand2)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  z-index:80;background:var(--brand);color:#fff;padding:.75rem 1.1rem;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25);
+  max-width:92vw;text-align:center;font-weight:600;display:none}
+.toast.show{display:block}
+.banner{display:flex;gap:.7rem;align-items:flex-start}
+.banner .grow{flex:1}
+.sheet{background:#fff;border:1px solid var(--line);border-radius:10px;padding:1rem .7rem;box-shadow:var(--shadow)}
+.sheet h2{text-align:center;margin:.1rem 0;font-size:1.25rem}
+.sheet .sub{text-align:center;color:var(--muted);margin-bottom:.7rem}
+.sheet table{width:100%;border-collapse:collapse;font-size:.78rem}
+.sheet th,.sheet td{border:1px solid #9db29c;padding:.38rem .3rem;vertical-align:top;word-break:break-word}
+.sheet th{background:var(--surface2);color:var(--brand);text-align:left}
+.sheet td.date{text-align:center;white-space:nowrap}
+.sheet .remind{border:1px solid #9db29c;min-height:84px;padding:.5rem;margin-top:.7rem;white-space:pre-wrap}
+@media(min-width:640px){.sheet table{font-size:.92rem}.sheet{padding:1.4rem 1.2rem}}
+.msgbox{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:.8rem;white-space:pre-wrap;font-size:.94rem}
+.search{margin:.6rem 0}
+hr.sep{border:none;border-top:1px solid var(--line);margin:1.1rem 0}
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  body{padding:0;background:#fff}
+  .topbar,.bottomnav,.no-print,.toast{display:none!important}
+  main{max-width:none;padding:0}
+  main>*:not(.sheet-wrap){display:none!important}
+  .sheet{box-shadow:none;border:none;border-radius:0;padding:0}
+  .sheet table{font-size:11pt}
+  .sheet .remind{min-height:110px}
+}
+</style>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1b4332"><link rel="icon" href="icon.svg" type="image/svg+xml"><script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script></head>
+<body>
+<header class="topbar no-print">
+  <div class="mark" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 78c-16-10-26-20-26-33 0-8 6-14 13-14 5 0 10 3 13 7 3-4 8-7 13-7 7 0 13 6 13 14 0 13-10 23-26 33z" fill="#f7f3ea"/></svg></div>
+  <div><div class="t">Atendimentos Luana</div><div class="d" id="todayLabel"></div></div>
+  <div class="sp"></div>
+  <button class="btn soft small" data-action="goto" data-view="mais" data-sub="config">Ajustes</button>
+</header>
+<main id="app" aria-live="polite"></main>
+<nav class="bottomnav no-print" id="bottomnav" aria-label="Navegação principal"></nav>
+<div id="overlay"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* Atendimentos Luana — arquivo único, funciona offline depois de aberto.
+   Os dados ficam somente no aparelho (localStorage deste navegador). */
+var LS_KEY = "atendimentosLuana.v1";
+var WEEKDAYS = ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
+var WEEKDAYS_SHORT = ["dom","seg","ter","qua","qui","sex","sáb"];
+
+var DEFAULT_TEMPLATES = {
+  boasVindas: "Olá, {nome}! Aqui é a Luana. Que bom ter você comigo nesse processo. Nosso primeiro encontro ficou para {data}, às {hora}, online. Perto do horário eu te envio o link por aqui. Qualquer dúvida até lá, pode me chamar. Estou à disposição.",
+  lembrete24: "Olá, {nome}! Passando para lembrar do nosso encontro de amanhã, {data}, às {hora}, online. Se precisar remarcar, me avisa por aqui com antecedência, tá? Até amanhã.",
+  lembrete2: "Olá, {nome}! Nosso encontro é hoje, às {hora}. Vou te enviar o link da videochamada daqui a pouco. Se puder, escolha um cantinho reservado e tranquilo. Até já!",
+  confirmacao: "Olá, {nome}! Só confirmando nosso próximo encontro: {data}, às {hora}, online. Está tudo certo para você nesse horário? Se precisar ajustar, me conta por aqui.",
+  link: "Olá, {nome}! Aqui está o link do nosso encontro de hoje, às {hora}: {link}\nPode entrar no horário combinado. Te espero!",
+  cobranca: "Olá, {nome}! Aqui é a Luana Silva dos Santos, sua psicóloga. Passando com carinho para lembrar do valor da sessão de {data}: {valor}, com vencimento em {vencimento}. A chave Pix é {pix}. Se já tiver pago, por favor desconsidere e me avise para eu dar baixa. Se precisar de outro prazo ou tiver qualquer dúvida sobre o valor, me chama por aqui que a gente conversa. Obrigada pela confiança!",
+  remarcacao: "Olá, {nome}! Sem problema, a gente remarca. Nosso encontro que seria {data}, às {hora}, pode passar para outro dia e horário que funcione melhor para você. Me conta quais horários você tem livres nesta semana que eu confirmo por aqui.",
+  consentimento: "CONSENTIMENTO INFORMADO — ATENDIMENTO PSICOLÓGICO ONLINE\n\nEu, {nome}, declaro que fui informada(o) de que o atendimento psicológico online realizado pela psicóloga Luana Silva dos Santos (CRP 05/74479) acontece por videochamada, em ambiente reservado de ambos os lados, com sigilo profissional garantido conforme o Código de Ética do Psicólogo.\n\nEstou ciente de que:\n• É importante estar em local privado, com boa conexão, durante as sessões;\n• As sessões não são gravadas sem autorização expressa;\n• Em situações de risco, a psicóloga poderá acionar meu contato de emergência;\n• Posso interromper o processo a qualquer momento, conversando previamente sobre o encerramento.\n\nAo responder \"de acordo\" a esta mensagem, confirmo meu consentimento para o atendimento online.",
+  cancelamento: "POLÍTICA DE CANCELAMENTO E FALTAS\n\nNosso horário semanal fica reservado especialmente para você. Se precisar faltar ou remarcar, peço que avise com pelo menos 24 horas de antecedência, para que eu possa reorganizar a agenda.\n\nFaltas sem aviso prévio, ou cancelamentos em cima da hora, serão cobrados integralmente, salvo situações de urgência conversadas caso a caso.\n\nQualquer dúvida, estou à disposição. Obrigada pela compreensão e pela parceria!",
+  recibo: "RECIBO\n\nRecebi de {nome} o valor de {valor}, referente à sessão de atendimento psicológico online realizada em {data}.\n\nLuana Silva dos Santos — Psicóloga — CRP 05/74479"
+};
+var TEMPLATE_LABELS = {
+  boasVindas:"Boas-vindas (primeira sessão)", lembrete24:"Lembrete 24h antes", lembrete2:"Lembrete no dia (2h antes)",
+  confirmacao:"Confirmação do próximo encontro", link:"Envio do link da sessão", cobranca:"Cobrança Pix (gentil)",
+  remarcacao:"Remarcação", consentimento:"Consentimento informado online", cancelamento:"Política de cancelamento/falta",
+  recibo:"Recibo"
+};
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function pad(n){ return (n<10?"0":"")+n; }
+function dateKey(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+function todayKey(){ return dateKey(new Date()); }
+function parseKey(k){ var p=String(k).split("-"); return new Date(+p[0], (+p[1])-1, +p[2]); }
+function addDays(d,n){ var x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); x.setDate(x.getDate()+n); return x; }
+function fmtDate(k){ if(!k) return ""; var d=parseKey(k); return pad(d.getDate())+"/"+pad(d.getMonth()+1)+"/"+d.getFullYear(); }
+function fmtDateShort(k){ if(!k) return ""; var d=parseKey(k); return pad(d.getDate())+"/"+pad(d.getMonth()+1); }
+function fmtDateLong(k){ var d=parseKey(k); return WEEKDAYS[d.getDay()]+", "+pad(d.getDate())+"/"+pad(d.getMonth()+1); }
+function money(v){ var n=Number(v)||0; return n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"}); }
+function phoneDigits(p){ var d=String(p||"").replace(/\D/g,""); if(d.length===10||d.length===11) d="55"+d; return d; }
+function waLink(patient,text){ var d=phoneDigits(patient&&patient.whatsapp); if(!d) return "#"; return "https://wa.me/"+d+"?text="+encodeURIComponent(text); }
+function firstName(n){ return String(n||"").trim().split(/\s+/)[0]||""; }
+function simpleHash(s){ var h=5381; s="luana:"+s; for(var i=0;i<s.length;i++){ h=((h<<5)+h+s.charCodeAt(i))>>>0; } return String(h); }
+
+function defaultState(){
+  return {
+    version:1,
+    settings:{
+      defaultFee:"", defaultDuration:50, videoLink:"", pixKey:"", workStart:"08:00", workEnd:"20:00",
+      pinHash:"", onboarded:false, installDismissed:false,
+      lastBackupAt:"", lastDataChangeAt:"", backupSnoozeUntil:"",
+      driveClientId:"", driveConnected:false, driveFolderId:"", lastDriveBackupAt:"",
+      sheetReminders:""
+    },
+    patients:[], sessions:[],
+    templates: JSON.parse(JSON.stringify(DEFAULT_TEMPLATES)),
+    checklist:{}, notified:{}
+  };
+}
+var state = loadState();
+function loadState(){
+  try{
+    var raw = localStorage.getItem(LS_KEY);
+    if(!raw) return defaultState();
+    var s = JSON.parse(raw);
+    var d = defaultState();
+    s.settings = Object.assign(d.settings, s.settings||{});
+    s.templates = Object.assign(d.templates, s.templates||{});
+    s.patients = s.patients||[]; s.sessions = s.sessions||[];
+    s.checklist = s.checklist||{}; s.notified = s.notified||{};
+    return s;
+  }catch(e){ return defaultState(); }
+}
+function save(touch){
+  if(touch!==false) state.settings.lastDataChangeAt = new Date().toISOString();
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+  catch(e){ toast("Não consegui salvar neste aparelho. Faça um backup agora."); }
+}
+function patientById(id){ return state.patients.find(function(p){return p.id===id;}); }
+function sessionById(id){ return state.sessions.find(function(s){return s.id===id;}); }
+function sortSessions(a,b){ return (a.date+a.time).localeCompare(b.date+b.time); }
+function patientSessions(pid){ return state.sessions.filter(function(s){return s.patientId===pid;}).sort(sortSessions); }
+function upcomingSessions(pid){
+  var t=todayKey();
+  return state.sessions.filter(function(s){ return s.status==="agendada" && s.date>=t && (!pid||s.patientId===pid); }).sort(sortSessions);
+}
+
+/* Gera e mantém as próximas 4 sessões do horário fixo semanal. */
+function ensureUpcoming(patient){
+  if(!patient || patient.status!=="ativo" || patient.weekday==="" || patient.weekday==null || !patient.time) return;
+  var t=todayKey(), guard=0;
+  while(upcomingSessions(patient.id).filter(function(s){return s.type==="fixa";}).length < 4 && guard++ < 12){
+    var existing = patientSessions(patient.id).filter(function(s){return s.type==="fixa";});
+    var start;
+    if(existing.length){
+      var last = existing[existing.length-1];
+      start = addDays(parseKey(last.date), 7);
+      if(dateKey(start) < t) start = nextWeekdayDate(patient.weekday);
+    } else {
+      start = nextWeekdayDate(patient.weekday);
+    }
+    var key = dateKey(start);
+    if(state.sessions.some(function(s){return s.patientId===patient.id && s.date===key && s.time===patient.time && s.status!=="cancelada";})){
+      /* já existe nesse dia/horário: avança uma semana criando a seguinte */
+      var next = addDays(start,7);
+      state.sessions.push(makeSession(patient, dateKey(next), patient.time, "fixa"));
+    } else {
+      state.sessions.push(makeSession(patient, key, patient.time, "fixa"));
+    }
+  }
+}
+function nextWeekdayDate(weekday){
+  var d=new Date(); d=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+  var diff=(Number(weekday)-d.getDay()+7)%7;
+  return addDays(d,diff);
+}
+function makeSession(patient,date,time,type){
+  return { id:uid(), patientId:patient.id, date:date, time:time,
+    duration:Number(patient.duration)||Number(state.settings.defaultDuration)||50,
+    fee:(patient.fee!==""&&patient.fee!=null)?Number(patient.fee):(Number(state.settings.defaultFee)||0),
+    status:"agendada", paid:false, payMethod:"", note:"", type:type||"fixa" };
+}
+function ensureAll(){ state.patients.forEach(ensureUpcoming); }
+
+/* ---------- mensagens ---------- */
+function fillTemplate(text, patient, session){
+  var s = session||{};
+  var due = s.date ? fmtDate(dateKey(addDays(parseKey(s.date),3))) : "";
+  var map = {
+    nome: firstName(patient?patient.name:""),
+    data: s.date?fmtDate(s.date):"", hora: s.time||"",
+    valor: money(s.fee!=null?s.fee:(patient?patient.fee:0)),
+    vencimento: due,
+    link: (patient&&patient.video)||state.settings.videoLink||"",
+    pix: state.settings.pixKey||"(chave Pix a cadastrar em Ajustes)"
+  };
+  return String(text||"").replace(/\{(\w+)\}/g,function(m,k){ return map[k]!=null?map[k]:m; });
+}
+function messageQueue(){
+  var items=[], t=todayKey(), tomorrow=dateKey(addDays(new Date(),1));
+  state.sessions.filter(function(s){return s.status==="agendada" && (s.date===t||s.date===tomorrow);})
+    .sort(sortSessions).forEach(function(s){
+      var p=patientById(s.patientId); if(!p||p.status!=="ativo") return;
+      if(s.date===tomorrow){
+        items.push({kind:"Lembrete de amanhã", patient:p, session:s, text:fillTemplate(state.templates.lembrete24,p,s)});
+      } else {
+        items.push({kind:"Lembrete de hoje", patient:p, session:s, text:fillTemplate(state.templates.lembrete2,p,s)});
+        var link=(p.video||state.settings.videoLink||"");
+        if(link) items.push({kind:"Enviar link da sessão", patient:p, session:s, text:fillTemplate(state.templates.link,p,s)});
+      }
+    });
+  state.sessions.filter(function(s){return s.status==="realizada" && !s.paid;}).sort(sortSessions).forEach(function(s){
+    var p=patientById(s.patientId); if(!p) return;
+    items.push({kind:"Cobrança pendente", patient:p, session:s, text:fillTemplate(state.templates.cobranca,p,s)});
+  });
+  return items;
+}
+function reminders(){
+  var list=[], t=todayKey(), tomorrow=dateKey(addDays(new Date(),1));
+  state.sessions.filter(function(s){return s.status==="agendada" && s.date<t;}).sort(sortSessions).forEach(function(s){
+    var p=patientById(s.patientId);
+    list.push({icon:"◷", text:"Sessão de "+(p?p.name:"paciente")+" em "+fmtDate(s.date)+" ainda não foi marcada como realizada, falta ou cancelada.", view:"agenda"});
+  });
+  state.sessions.filter(function(s){return s.status==="agendada" && s.date===t;}).sort(sortSessions).forEach(function(s){
+    var p=patientById(s.patientId);
+    list.push({icon:"●", text:"Hoje às "+s.time+": "+(p?p.name:"paciente")+".", view:"hoje"});
+  });
+  state.sessions.filter(function(s){return s.status==="agendada" && s.date===tomorrow;}).sort(sortSessions).forEach(function(s){
+    var p=patientById(s.patientId);
+    list.push({icon:"○", text:"Amanhã às "+s.time+": "+(p?p.name:"paciente")+" — bom momento para o lembrete de 24h.", view:"hoje"});
+  });
+  state.sessions.filter(function(s){return s.status==="realizada" && !s.paid;}).forEach(function(s){
+    var p=patientById(s.patientId);
+    list.push({icon:"R$", text:"Pagamento pendente: "+(p?p.name:"paciente")+", sessão de "+fmtDate(s.date)+" ("+money(s.fee)+").", view:"mais", sub:"financeiro"});
+  });
+  state.patients.filter(function(p){return p.status==="ativo";}).forEach(function(p){
+    if(!upcomingSessions(p.id).length)
+      list.push({icon:"!", text:p.name+" está ativa(o) mas sem próxima sessão agendada.", view:"pacientes"});
+    if(p.birth){
+      var b=parseKey(p.birth), now=new Date();
+      var next=new Date(now.getFullYear(), b.getMonth(), b.getDate());
+      if(dateKey(next)<t) next=new Date(now.getFullYear()+1, b.getMonth(), b.getDate());
+      var days=Math.round((next - new Date(now.getFullYear(),now.getMonth(),now.getDate()))/86400000);
+      if(days>=0 && days<=7)
+        list.push({icon:"✿", text:"Aniversário de "+p.name+" "+(days===0?"é hoje":days===1?"é amanhã":"em "+days+" dias")+" ("+fmtDateShort(dateKey(next))+").", view:"pacientes"});
+    }
+  });
+  return list;
+}
+</script>
+<script>
+/* ---------- navegação e telas ---------- */
+var view="hoje", sub="", editingPatientId="", guidedFirst=false, patientFilter="";
+var sheetMonth = todayKey().slice(0,7), financeMonth = todayKey().slice(0,7);
+var NAV = [
+  {id:"hoje", label:"Hoje", icon:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'},
+  {id:"agenda", label:"Agenda", icon:'<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>'},
+  {id:"pacientes", label:"Pacientes", icon:'<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16.5 5.2a3.5 3.5 0 0 1 0 6M18.5 14.9c1.8.8 3 2.6 3 5.1"/>'},
+  {id:"planilha", label:"Planilha", icon:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 10v10M15 10v10"/>'},
+  {id:"mais", label:"Mais", icon:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'}
+];
+function renderNav(){
+  document.getElementById("bottomnav").innerHTML = NAV.map(function(n){
+    return '<button data-action="goto" data-view="'+n.id+'" class="'+(view===n.id?"on":"")+'" aria-label="'+n.label+'">'+
+      '<svg viewBox="0 0 24 24" aria-hidden="true">'+n.icon+'</svg>'+n.label+'</button>';
+  }).join("");
+}
+function render(){
+  renderNav();
+  var el=document.getElementById("app"), html="";
+  if(view==="hoje") html=viewHoje();
+  else if(view==="agenda") html=viewAgenda();
+  else if(view==="pacientes") html=editingPatientId!==null&&editingPatientId!==""||guidedFirst?viewPatientForm():viewPacientes();
+  else if(view==="planilha") html=viewPlanilha();
+  else if(view==="mais"){
+    if(sub==="lembretes") html=viewLembretes();
+    else if(sub==="financeiro") html=viewFinanceiro();
+    else if(sub==="modelos") html=viewModelos();
+    else if(sub==="config") html=viewConfig();
+    else if(sub==="privacidade") html=viewPrivacidade();
+    else html=viewMais();
+  }
+  el.innerHTML=html;
+  window.scrollTo(0,0);
+}
+function greeting(){ var h=new Date().getHours(); return h<12?"Bom dia":h<18?"Boa tarde":"Boa noite"; }
+function backupDue(){
+  if(!state.patients.length) return false;
+  var s=state.settings;
+  if(s.backupSnoozeUntil && new Date(s.backupSnoozeUntil)>new Date()) return false;
+  var last = [s.lastBackupAt,s.lastDriveBackupAt].filter(Boolean).sort().pop()||"";
+  if(!last) return true;
+  if(s.lastDataChangeAt && s.lastDataChangeAt<=last) return false;
+  return (Date.now()-new Date(last).getTime()) > 7*86400000;
+}
+function installCard(){
+  if(state.settings.installDismissed) return "";
+  return '<section class="card soft no-print"><div class="banner"><div class="grow">'+
+    '<h3>Deixar este app no seu celular</h3>'+
+    '<p class="small">1. Toque em <strong>Baixar o app (arquivo)</strong> e salve o arquivo. 2. Abra o arquivo no <strong>Chrome</strong> do Android. '+
+    '3. Toque nos <strong>três pontinhos ⋮</strong> e em <strong>“Adicionar à tela inicial”</strong>. Pronto: ele vira um aplicativo seu, fora do Muse, e funciona offline depois de aberto.</p>'+
+    '<p class="small muted">Se você já cadastrou pacientes aqui, exporte um backup antes e importe no arquivo aberto no Chrome, para levar os dados junto.</p>'+
+    '<div class="btnrow"><button class="btn" data-action="download-app">Baixar o app (arquivo)</button>'+
+    '<button class="btn ghost" data-action="dismiss-install">Já fiz / depois</button></div>'+
+    '</div></div></section>';
+}
+function backupBanner(){
+  if(!backupDue()) return "";
+  var last=[state.settings.lastBackupAt,state.settings.lastDriveBackupAt].filter(Boolean).sort().pop();
+  return '<section class="card warn no-print"><div class="banner"><div class="grow">'+
+    '<h3>Backup da semana</h3><p class="small">'+
+    (last?("Seu último backup foi em "+new Date(last).toLocaleDateString("pt-BR")+" e há dados novos desde então.")
+         :"Você já tem dados aqui e ainda não fez backup.")+
+    ' Os dados vivem só neste celular — guardar uma cópia fora dele protege seu trabalho.</p>'+
+    '<div class="btnrow"><button class="btn" data-action="export-backup">Exportar backup agora</button>'+
+    '<button class="btn ghost" data-action="snooze-backup">Lembrar depois</button></div>'+
+    '</div></div></section>';
+}
+function sessionCard(s, showDate){
+  var p=patientById(s.patientId); if(!p) return "";
+  var link=p.video||state.settings.videoLink||"";
+  var cls=s.status==="realizada"?"done":s.status==="falta"?"missed":s.status==="cancelada"?"cancelled":"";
+  var statusChip = s.status==="realizada"?'<span class="chip paid">realizada</span>':
+    s.status==="falta"?'<span class="chip miss">falta</span>':
+    s.status==="cancelada"?'<span class="chip">cancelada</span>':'<span class="chip">agendada</span>';
+  var payChip = s.paid?'<span class="chip paid">pago'+(s.payMethod?" · "+esc(s.payMethod):"")+'</span>':
+    (s.status==="realizada"?'<span class="chip pending">pagamento pendente</span>':"");
+  var html='<article class="session '+cls+'"><div class="head"><div class="time">'+esc(s.time)+'</div><div class="grow" style="flex:1">'+
+    '<div class="who">'+esc(p.name)+'</div><div class="meta">'+
+    (showDate?esc(fmtDateLong(s.date))+" · ":"")+esc(s.duration)+' min · '+money(s.fee)+(s.type==="avulsa"?" · avulsa":"")+
+    '</div><div style="margin-top:.3rem;display:flex;gap:.35rem;flex-wrap:wrap">'+statusChip+payChip+'</div></div></div>';
+  html+='<div class="checks">'+
+    '<label class="checkrow"><input type="checkbox" data-action="toggle-done" data-id="'+s.id+'" '+(s.status==="realizada"?"checked":"")+'> Realizada</label>'+
+    '<label class="checkrow"><input type="checkbox" data-action="toggle-paid" data-id="'+s.id+'" '+(s.paid?"checked":"")+'> Pago</label>'+
+    '</div>';
+  html+='<div class="btnrow">'+
+    (link?'<a class="btn small" href="'+esc(link)+'" target="_blank" rel="noopener">Entrar na videochamada</a>':"")+
+    (p.whatsapp?'<a class="btn small wa" href="'+esc(waLink(p, fillTemplate(s.date===todayKey()?state.templates.lembrete2:state.templates.lembrete24,p,s)))+'" target="_blank" rel="noopener">WhatsApp</a>':"")+
+    '</div>';
+  html+='<details><summary>Detalhes da sessão</summary>'+
+    '<div class="btnrow">'+
+    '<button class="btn small soft" data-action="set-status" data-id="'+s.id+'" data-status="falta">Marcar falta</button>'+
+    '<button class="btn small soft" data-action="set-status" data-id="'+s.id+'" data-status="cancelada">Cancelar</button>'+
+    '<button class="btn small soft" data-action="set-status" data-id="'+s.id+'" data-status="agendada">Reabrir</button></div>'+
+    '<div class="field"><label>Forma de pagamento</label><select data-action="pay-method" data-id="'+s.id+'">'+
+      ["","Pix","Cartão","Transferência","Dinheiro","Plano/convênio"].map(function(m){
+        return '<option value="'+esc(m)+'"'+(s.payMethod===m?" selected":"")+'>'+(m||"Selecionar…")+'</option>';}).join("")+
+    '</select></div>'+
+    '<div class="field"><label>Nota de evolução <span class="hint">(sigilosa — nunca vai para mensagens)</span></label>'+
+    '<textarea data-note="'+s.id+'" placeholder="Registro breve da sessão…">'+esc(s.note)+'</textarea>'+
+    '<div class="btnrow"><button class="btn small ghost" data-action="save-note" data-id="'+s.id+'">Salvar nota</button></div></div>'+
+    '<div class="field"><label>Remarcar para</label><div class="grid2">'+
+    '<input type="date" data-resched-date="'+s.id+'" value="'+esc(s.date)+'">'+
+    '<input type="time" data-resched-time="'+s.id+'" value="'+esc(s.time)+'"></div>'+
+    '<div class="btnrow"><button class="btn small ghost" data-action="reschedule" data-id="'+s.id+'">Remarcar sessão</button>'+
+    '<button class="btn small danger" data-action="delete-session" data-id="'+s.id+'">Excluir sessão</button></div></div>'+
+    '</details></article>';
+  return html;
+}
+function viewHoje(){
+  var t=todayKey();
+  var today=state.sessions.filter(function(s){return s.date===t && s.status!=="cancelada";}).sort(sortSessions);
+  var next=upcomingSessions().filter(function(s){
+    return s.date>t || (s.date===t && s.time>=pad(new Date().getHours())+":"+pad(new Date().getMinutes()));
+  })[0] || upcomingSessions()[0];
+  var queue=messageQueue(), rems=reminders();
+  var html='<h1>'+greeting()+', Luana</h1><p class="muted">Seu dia de atendimentos, organizado com leveza.</p>';
+  html+=backupBanner()+installCard();
+  if(!state.patients.length){
+    html+='<section class="card empty"><div class="big">Vamos começar pela primeira paciente?</div>'+
+      '<p class="muted">Você só precisa do nome, do WhatsApp e do dia/horário fixo. Eu gero as próximas 4 sessões automaticamente e deixo a mensagem de boas-vindas pronta.</p>'+
+      '<div class="btnrow"><button class="btn" data-action="new-patient-guided">Cadastrar primeira paciente</button></div></section>';
+    return html;
+  }
+  if(next){
+    var p=patientById(next.patientId), link=p?(p.video||state.settings.videoLink||""):"";
+    html+='<section class="card hero"><p class="small" style="margin:0;letter-spacing:.04em;text-transform:uppercase">Próximo atendimento</p>'+
+      '<h2>'+esc(p?p.name:"")+'</h2><p>'+esc(fmtDateLong(next.date))+' às '+esc(next.time)+' · '+esc(next.duration)+' min</p>'+
+      '<div class="btnrow">'+(link?'<a class="btn" style="background:#fff;color:var(--brand);border-color:#fff" href="'+esc(link)+'" target="_blank" rel="noopener">Entrar na videochamada</a>':"")+
+      (p&&p.whatsapp?'<a class="btn wa" href="'+esc(waLink(p,fillTemplate(state.templates.confirmacao,p,next)))+'" target="_blank" rel="noopener">Confirmar no WhatsApp</a>':"")+
+      '</div></section>';
+  }
+  html+='<h2>Hoje</h2>';
+  html+= today.length? today.map(function(s){return sessionCard(s,false);}).join("")
+    : '<section class="card empty"><div class="big">Nenhum atendimento hoje</div><p class="muted">Dia livre na agenda. Se surgir uma sessão avulsa, é só adicionar na Agenda.</p><div class="btnrow"><button class="btn ghost" data-action="goto" data-view="agenda">Abrir agenda</button></div></section>';
+  html+='<h2>Mensagens prontas</h2><p class="small muted">Um toque abre o WhatsApp com a mensagem já escrita — você só confere e envia. '+
+    'Envio 100% automático, sem nenhum toque, exige a API oficial do WhatsApp ou um serviço conectado à sua conta; aqui, por segurança e sem custo, é um toque seu.</p>';
+  html+= queue.length? queue.map(function(q){
+      return '<section class="card"><div class="listrow" style="border:none;padding:0"><div style="flex:1">'+
+        '<strong>'+esc(q.kind)+'</strong><div class="small muted">'+esc(q.patient.name)+' · '+esc(fmtDate(q.session.date))+' às '+esc(q.session.time)+'</div></div>'+
+        '<span class="chip">'+money(q.session.fee)+'</span></div>'+
+        '<div class="msgbox" style="margin-top:.6rem">'+esc(q.text)+'</div>'+
+        '<div class="btnrow"><a class="btn wa" href="'+esc(waLink(q.patient,q.text))+'" target="_blank" rel="noopener">Abrir no WhatsApp</a>'+
+        '<button class="btn ghost" data-action="copy-text" data-text="'+esc(q.text)+'">Copiar</button></div></section>';
+    }).join("")
+    : '<section class="card empty"><div class="big">Nenhuma mensagem pendente</div><p class="muted">Quando houver sessão hoje ou amanhã, ou pagamento pendente, as mensagens aparecem aqui prontinhas.</p></section>';
+  html+='<h2>Lembretes</h2>';
+  html+= rems.length? '<section class="card">'+rems.slice(0,6).map(function(r){
+      return '<div class="listrow"><span aria-hidden="true">'+esc(r.icon)+'</span><div style="flex:1">'+esc(r.text)+'</div></div>';
+    }).join("")+'<div class="btnrow"><button class="btn ghost" data-action="goto" data-view="mais" data-sub="lembretes">Ver todos os lembretes</button></div></section>'
+    : '<section class="card empty"><div class="big">Tudo em dia</div><p class="muted">Sem pendências, sem cobranças abertas e todo mundo com próxima sessão marcada.</p></section>';
+  html+=checklistCard();
+  return html;
+}
+var CHECK_PRE=["Abrir a nota da sessão anterior","Testar câmera, microfone e conexão","Ambiente reservado e água por perto","Link da sessão enviado à paciente"];
+var CHECK_POST=["Registrar a nota de evolução","Marcar realizada e pagamento","Confirmar o próximo horário","Enviar recibo, se já pago"];
+function checklistCard(){
+  var t=todayKey(), c=state.checklist[t]||{pre:{},post:{}};
+  function rows(items,key){
+    return items.map(function(label,i){
+      return '<label class="checkrow"><input type="checkbox" data-action="checklist" data-key="'+key+'" data-idx="'+i+'" '+(c[key]&&c[key][i]?"checked":"")+'> '+esc(label)+'</label>';
+    }).join("");
+  }
+  return '<h2>Checklist do dia</h2><section class="card"><h3>Antes das sessões</h3>'+rows(CHECK_PRE,"pre")+
+    '<hr class="sep"><h3>Depois das sessões</h3>'+rows(CHECK_POST,"post")+'</section>';
+}
+function viewAgenda(){
+  var html='<h1>Agenda</h1><p class="muted">Hoje e os próximos 7 dias. As sessões fixas se renovam sozinhas: sempre há 4 à frente para cada paciente ativa.</p>';
+  var actives=state.patients.filter(function(p){return p.status==="ativo";});
+  html+='<details class="card"><summary>Adicionar sessão avulsa</summary>'+
+    (actives.length?
+    '<form id="avulsaForm"><div class="field"><label>Paciente</label><select name="patientId" required>'+
+      actives.map(function(p){return '<option value="'+p.id+'">'+esc(p.name)+'</option>';}).join("")+'</select></div>'+
+    '<div class="grid2"><div class="field"><label>Data</label><input type="date" name="date" required value="'+todayKey()+'"></div>'+
+    '<div class="field"><label>Horário</label><input type="time" name="time" required></div></div>'+
+    '<button class="btn block" type="submit">Adicionar sessão avulsa</button></form>'
+    :'<p class="muted">Cadastre uma paciente primeiro, na aba Pacientes.</p>')+'</details>';
+  var any=false;
+  for(var i=0;i<8;i++){
+    var d=addDays(new Date(),i), key=dateKey(d);
+    var day=state.sessions.filter(function(s){return s.date===key && s.status!=="cancelada";}).sort(sortSessions);
+    html+='<h2>'+(i===0?"Hoje":i===1?"Amanhã":esc(WEEKDAYS[d.getDay()]))+' <span class="muted small">'+fmtDateShort(key)+'</span></h2>';
+    if(day.length){ any=true; html+=day.map(function(s){return sessionCard(s,false);}).join(""); }
+    else html+='<p class="muted small">Sem atendimentos.</p>';
+  }
+  var past=state.sessions.filter(function(s){return s.status==="agendada" && s.date<todayKey();}).sort(sortSessions);
+  if(past.length){
+    html+='<h2>Para confirmar</h2><p class="small muted">Sessões passadas ainda sem marcação. Marque realizada, falta ou cancelada para a agenda se renovar certinha.</p>'+
+      past.map(function(s){return sessionCard(s,true);}).join("");
+  }
+  if(!any && !state.patients.length)
+    html+='<section class="card empty"><div class="big">Agenda vazia por enquanto</div><p class="muted">Ao cadastrar uma paciente com dia e horário fixos, as próximas 4 sessões aparecem aqui automaticamente.</p><div class="btnrow"><button class="btn" data-action="new-patient-guided">Cadastrar paciente</button></div></section>';
+  return html;
+}
+function patientCard(p){
+  var next=upcomingSessions(p.id)[0];
+  var statusLabel={ativo:"ativa",pausa:"em pausa",encerrado:"encerrada"}[p.status]||p.status;
+  return '<article class="card"><div class="listrow" style="border:none;padding:0"><div style="flex:1">'+
+    '<strong style="font-size:1.08rem">'+esc(p.name)+'</strong>'+
+    '<div class="small muted">'+(p.weekday!==""&&p.weekday!=null?esc(WEEKDAYS[p.weekday])+" às "+esc(p.time):"sem horário fixo")+
+    ' · '+money(p.fee!==""&&p.fee!=null?p.fee:state.settings.defaultFee)+' / sessão</div>'+
+    '<div class="small muted">'+(next?("Próxima: "+esc(fmtDateLong(next.date))+" às "+esc(next.time)):"Sem próxima sessão")+'</div></div>'+
+    '<span class="chip '+(p.status==="ativo"?"paid":"pending")+'">'+esc(statusLabel)+'</span></div>'+
+    '<div class="btnrow">'+
+    (p.whatsapp?'<a class="btn small wa" href="'+esc(waLink(p,"Olá, "+firstName(p.name)+"! Aqui é a Luana."))+'" target="_blank" rel="noopener">WhatsApp</a>':"")+
+    '<button class="btn small ghost" data-action="edit-patient" data-id="'+p.id+'">Editar</button>'+
+    '<button class="btn small soft" data-action="patient-sessions" data-id="'+p.id+'">Sessões</button></div>'+
+    '<div id="ps-'+p.id+'"></div></article>';
+}
+function patientsListHtml(){
+  var q=patientFilter.trim().toLowerCase();
+  var list=state.patients.filter(function(p){return !q||p.name.toLowerCase().indexOf(q)>=0;})
+    .sort(function(a,b){return a.name.localeCompare(b.name,"pt-BR");});
+  if(!state.patients.length)
+    return '<section class="card empty"><div class="big">Nenhuma paciente ainda</div><p class="muted">Comece pela primeira: nome, WhatsApp e horário fixo bastam. O resto você completa quando quiser.</p><div class="btnrow"><button class="btn" data-action="new-patient-guided">Cadastrar primeira paciente</button></div></section>';
+  if(!list.length) return '<section class="card empty"><div class="big">Ninguém com esse nome</div><p class="muted">Confira a busca ou cadastre uma nova paciente.</p></section>';
+  return list.map(patientCard).join("");
+}
+function viewPacientes(){
+  return '<h1>Pacientes</h1><p class="muted">'+state.patients.filter(function(p){return p.status==="ativo";}).length+' ativa(s) · '+state.patients.length+' no total</p>'+
+    '<div class="search"><input type="text" id="patientSearch" placeholder="Buscar pelo nome…" value="'+esc(patientFilter)+'" aria-label="Buscar paciente"></div>'+
+    '<div class="btnrow"><button class="btn" data-action="new-patient">Nova paciente</button></div>'+
+    '<div id="patientsList">'+patientsListHtml()+'</div>';
+}
+function viewPatientForm(){
+  var p=editingPatientId?patientById(editingPatientId):null;
+  var d=state.settings;
+  var v=function(k,def){ return p&&p[k]!=null?p[k]:(def!=null?def:""); };
+  var html='<h1>'+(p?"Editar paciente":guidedFirst?"Primeira paciente":"Nova paciente")+'</h1>'+
+    (guidedFirst&&!p?'<p class="muted">Só três coisas são obrigatórias: nome, WhatsApp e o dia/horário fixo. Ao salvar, eu gero as próximas 4 sessões e deixo a boas-vindas pronta.</p>':"")+
+    '<form id="patientForm" class="card">'+
+    '<div class="field"><label>Nome completo *</label><input type="text" name="name" required value="'+esc(v("name"))+'" autocomplete="name"></div>'+
+    '<div class="field"><label>WhatsApp (com DDD) *</label><input type="tel" name="whatsapp" required value="'+esc(v("whatsapp"))+'" placeholder="(21) 99999-9999" autocomplete="tel"></div>'+
+    '<div class="grid2"><div class="field"><label>Dia fixo da semana *</label><select name="weekday" required>'+
+      WEEKDAYS.map(function(w,i){return '<option value="'+i+'"'+(String(v("weekday",1))===String(i)?" selected":"")+'>'+w+'</option>';}).join("")+
+    '</select></div>'+
+    '<div class="field"><label>Horário fixo *</label><input type="time" name="time" required value="'+esc(v("time"))+'"></div></div>'+
+    '<details '+(p?"open":"")+'><summary>Mais detalhes (opcional)</summary>'+
+    '<div class="grid2"><div class="field"><label>Valor da sessão (R$)</label><input type="number" name="fee" step="0.01" min="0" value="'+esc(v("fee",d.defaultFee))+'"></div>'+
+    '<div class="field"><label>Duração (min)</label><input type="number" name="duration" min="10" step="5" value="'+esc(v("duration",d.defaultDuration))+'"></div></div>'+
+    '<div class="field"><label>E-mail</label><input type="email" name="email" value="'+esc(v("email"))+'"></div>'+
+    '<div class="grid2"><div class="field"><label>Nascimento</label><input type="date" name="birth" value="'+esc(v("birth"))+'"></div>'+
+    '<div class="field"><label>Status</label><select name="status">'+
+      [["ativo","Ativa"],["pausa","Em pausa"],["encerrado","Encerrada"]].map(function(o){
+        return '<option value="'+o[0]+'"'+(v("status","ativo")===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+
+    '</select></div></div>'+
+    '<div class="field"><label>Contato de emergência <span class="hint">(nome e telefone)</span></label><input type="text" name="emergency" value="'+esc(v("emergency"))+'"></div>'+
+    '<div class="field"><label>Link de vídeo dela <span class="hint">(se for diferente do seu padrão)</span></label><input type="text" name="video" value="'+esc(v("video"))+'" placeholder="https://meet.google.com/…"></div>'+
+    '<div class="field"><label>Observações administrativas</label><textarea name="adminObs" placeholder="Ex.: paga no dia 5, prefere lembrete no dia anterior…">'+esc(v("adminObs"))+'</textarea></div>'+
+    '<div class="field"><label>Notas clínicas gerais <span class="hint">(sigilosas — nunca vão para mensagens nem para a planilha)</span></label><textarea name="clinicalNotes">'+esc(v("clinicalNotes"))+'</textarea></div>'+
+    '</details>'+
+    '<div class="btnrow"><button class="btn" type="submit">'+(p?"Salvar alterações":"Salvar e gerar as 4 sessões")+'</button>'+
+    '<button class="btn ghost" type="button" data-action="cancel-patient">Voltar</button></div>'+
+    (p?'<hr class="sep"><button class="btn danger block" type="button" data-action="delete-patient" data-id="'+p.id+'">Excluir paciente e sessões</button>':"")+
+    '</form>';
+  return html;
+}
+</script>
+<script>
+function sheetRows(){
+  var month=sheetMonth;
+  var rows=state.patients.filter(function(p){return p.status!=="encerrado";})
+    .sort(function(a,b){return a.name.localeCompare(b.name,"pt-BR");})
+    .map(function(p){
+      var inMonth=patientSessions(p.id).filter(function(s){return s.date.slice(0,7)===month && s.status!=="cancelada";});
+      var cells=inMonth.slice(0,4);
+      return {patient:p, cells:cells};
+    });
+  while(rows.length<15) rows.push({patient:null,cells:[]});
+  return rows;
+}
+function viewPlanilha(){
+  var rows=sheetRows();
+  var monthLabel=parseKey(sheetMonth+"-01").toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
+  var html='<div class="no-print"><h1>Planilha</h1><p class="muted">Sua folha de sempre, preenchida sozinha a partir das sessões. '+
+    '☑ = realizada · <strong>P</strong> = pago. Imprima pelo navegador ou baixe o CSV para Excel/Google Planilhas.</p>'+
+    '<div class="field"><label>Mês da folha</label><input type="month" id="sheetMonth" value="'+esc(sheetMonth)+'"></div>'+
+    '<div class="btnrow"><button class="btn" data-action="print-sheet">Como imprimir / salvar em PDF</button>'+
+    '<button class="btn ghost" data-action="download-csv">Baixar CSV (Excel)</button></div></div>';
+  html+='<div class="sheet-wrap"><section class="sheet">'+
+    '<h2>Psicóloga Luana Silva dos Santos</h2><div class="sub">Atendimentos — '+esc(monthLabel)+'</div>'+
+    '<table><thead><tr><th style="width:26%">Paciente</th><th style="width:13%">1ª data</th><th style="width:13%">2ª data</th>'+
+    '<th style="width:13%">3ª data</th><th style="width:13%">4ª data</th><th style="width:22%">Obs.</th></tr></thead><tbody>'+
+    rows.map(function(r){
+      var cells=[0,1,2,3].map(function(i){
+        var s=r.cells[i];
+        if(!s) return '<td class="date">☐</td>';
+        var mark=s.status==="realizada"?"☑":s.status==="falta"?"✗":"☐";
+        return '<td class="date">'+mark+' '+fmtDateShort(s.date)+(s.paid?" <strong>P</strong>":"")+'</td>';
+      }).join("");
+      return '<tr><td>'+esc(r.patient?r.patient.name:"")+'</td>'+cells+'<td>'+esc(r.patient?(r.patient.adminObs||""):"")+'</td></tr>';
+    }).join("")+
+    '</tbody></table>'+
+    '<div class="remind"><strong>Lembretes</strong>\n'+esc(state.settings.sheetReminders||"")+'</div>'+
+    '</section></div>';
+  html+='<div class="card no-print"><div class="field"><label>Lembretes do rodapé da folha</label>'+
+    '<textarea id="sheetReminders" placeholder="Anote aqui o que deve sair impresso no fim da folha…">'+esc(state.settings.sheetReminders)+'</textarea></div>'+
+    '<button class="btn ghost" data-action="save-sheet-reminders">Salvar lembretes</button></div>';
+  return html;
+}
+function viewMais(){
+  var items=[
+    ["lembretes","Lembretes e notificações","Sessões, cobranças, aniversários e teste de notificação"],
+    ["financeiro","Financeiro","Recebido no mês, pendências e pacote de 4"],
+    ["modelos","Modelos de mensagem","Textos editáveis, consentimento, política e recibo"],
+    ["config","Configurações e backup","Padrões, PIN, Google Drive, exportar e importar"],
+    ["privacidade","Privacidade e sigilo","Onde os dados ficam e como proteger"]
+  ];
+  return '<h1>Mais</h1>'+backupBanner()+items.map(function(it){
+    return '<button class="menuitem" data-action="goto" data-view="mais" data-sub="'+it[0]+'"><div><div class="mt">'+it[1]+'</div><div class="md">'+it[2]+'</div></div><span class="arrow">›</span></button>';
+  }).join("");
+}
+function backBtn(){ return '<div class="btnrow no-print" style="margin-bottom:.4rem"><button class="btn small soft" data-action="goto" data-view="mais">‹ Voltar</button></div>'; }
+function viewLembretes(){
+  var rems=reminders();
+  var perm=("Notification" in window)?Notification.permission:"unsupported";
+  var permText=perm==="granted"?"Notificações permitidas neste navegador.":perm==="denied"?
+    "As notificações estão bloqueadas nas configurações do navegador para este app.":"Notificações ainda não foram permitidas.";
+  return backBtn()+'<h1>Lembretes</h1>'+
+    '<section class="card"><h3>Notificação no celular</h3><p class="small">'+permText+'</p>'+
+    '<p class="small muted">Com o app aberto (ou instalado e recém-usado), eu aviso das sessões próximas. Com o app totalmente fechado, o navegador não deixa este arquivo acordar sozinho — para isso seria preciso um serviço conectado. Por isso a central abaixo e a fila de mensagens são o seu apoio diário.</p>'+
+    '<div class="btnrow"><button class="btn" data-action="test-notification">Testar notificação</button></div></section>'+
+    (rems.length?'<section class="card">'+rems.map(function(r){
+      return '<div class="listrow"><span aria-hidden="true">'+esc(r.icon)+'</span><div style="flex:1">'+esc(r.text)+'</div>'+
+      '<button class="btn small soft" data-action="goto" data-view="'+r.view+'" '+(r.sub?'data-sub="'+r.sub+'"':"")+'>Abrir</button></div>';
+    }).join("")+'</section>'
+    :'<section class="card empty"><div class="big">Nenhum lembrete agora</div><p class="muted">Sessões de hoje e amanhã, cobranças pendentes, aniversários e pacientes sem próxima sessão aparecem aqui.</p></section>');
+}
+function viewFinanceiro(){
+  var month=financeMonth;
+  var inMonth=state.sessions.filter(function(s){return s.date.slice(0,7)===month;});
+  var received=inMonth.filter(function(s){return s.paid;}).reduce(function(a,s){return a+(Number(s.fee)||0);},0);
+  var pendingList=state.sessions.filter(function(s){return s.status==="realizada"&&!s.paid;}).sort(sortSessions);
+  var pending=pendingList.reduce(function(a,s){return a+(Number(s.fee)||0);},0);
+  var scheduled=inMonth.filter(function(s){return s.status==="agendada";}).reduce(function(a,s){return a+(Number(s.fee)||0);},0);
+  var html=backBtn()+'<h1>Financeiro</h1><div class="field"><label>Mês</label><input type="month" id="financeMonth" value="'+esc(month)+'"></div>'+
+    '<div class="kpis"><div class="kpi"><div class="v">'+money(received)+'</div><div class="l">recebido no mês</div></div>'+
+    '<div class="kpi"><div class="v">'+money(pending)+'</div><div class="l">pendente (sessões realizadas)</div></div>'+
+    '<div class="kpi"><div class="v">'+money(scheduled)+'</div><div class="l">agendado no mês</div></div>'+
+    '<div class="kpi"><div class="v">'+state.patients.filter(function(p){return p.status==="ativo";}).length+'</div><div class="l">pacientes ativas</div></div></div>';
+  html+='<h2>Pendências</h2>'+(pendingList.length?pendingList.map(function(s){
+      var p=patientById(s.patientId);
+      return '<section class="card"><div class="listrow" style="border:none;padding:0"><div style="flex:1"><strong>'+esc(p?p.name:"")+'</strong>'+
+      '<div class="small muted">Sessão de '+fmtDate(s.date)+' · '+money(s.fee)+'</div></div></div>'+
+      '<div class="btnrow"><label class="checkrow" style="flex:1"><input type="checkbox" data-action="toggle-paid" data-id="'+s.id+'"> Marcar pago</label>'+
+      (p&&p.whatsapp?'<a class="btn small wa" href="'+esc(waLink(p,fillTemplate(state.templates.cobranca,p,s)))+'" target="_blank" rel="noopener">Cobrar no WhatsApp</a>':"")+
+      '</div></section>';
+    }).join("")
+    :'<section class="card empty"><div class="big">Nenhuma pendência</div><p class="muted">Tudo que foi realizado está pago. Que alívio!</p></section>');
+  html+='<h2>Pacote de 4 sessões</h2><section class="card">'+
+    (state.patients.filter(function(p){return p.status==="ativo";}).length?
+      state.patients.filter(function(p){return p.status==="ativo";}).map(function(p){
+        var fee=(p.fee!==""&&p.fee!=null)?Number(p.fee):(Number(state.settings.defaultFee)||0);
+        return '<div class="listrow"><div style="flex:1">'+esc(p.name)+'<div class="small muted">4 × '+money(fee)+'</div></div><strong>'+money(fee*4)+'</strong></div>';
+      }).join("")
+      :'<p class="muted">Cadastre uma paciente para ver o valor do pacote dela aqui.</p>')+'</section>';
+  return html;
+}
+function viewModelos(){
+  var actives=state.patients.filter(function(p){return p.status==="ativo";});
+  var html=backBtn()+'<h1>Modelos</h1><p class="muted">Edite com a sua voz. Os campos entre chaves — {nome}, {data}, {hora}, {valor}, {vencimento}, {link}, {pix} — são preenchidos sozinhos. Notas clínicas nunca entram nas mensagens.</p>'+
+    '<section class="card"><div class="field"><label>Enviar um modelo para</label><select id="templatePatient">'+
+    (actives.length?actives.map(function(p){return '<option value="'+p.id+'">'+esc(p.name)+'</option>';}).join(""):'<option value="">Nenhuma paciente ativa</option>')+
+    '</select></div><p class="small muted">Use os botões “WhatsApp” de cada modelo abaixo; a próxima sessão da paciente preenche data e horário.</p></section>'+
+    '<form id="templatesForm">'+
+    Object.keys(TEMPLATE_LABELS).map(function(k){
+      return '<section class="card"><div class="field" style="margin:0"><label>'+esc(TEMPLATE_LABELS[k])+'</label>'+
+      '<textarea name="tpl_'+k+'" rows="'+(k==="consentimento"||k==="cancelamento"?9:4)+'">'+esc(state.templates[k])+'</textarea></div>'+
+      '<div class="btnrow"><button class="btn small wa" type="button" data-action="send-template" data-key="'+k+'">WhatsApp</button>'+
+      '<button class="btn small ghost" type="button" data-action="copy-template" data-key="'+k+'">Copiar texto</button></div></section>';
+    }).join("")+
+    '<button class="btn block" type="submit">Salvar modelos</button></form>';
+  return html;
+}
+function driveSection(){
+  var s=state.settings;
+  var last=s.lastDriveBackupAt?new Date(s.lastDriveBackupAt).toLocaleString("pt-BR"):"nunca";
+  return '<section class="card"><h3>Backup no seu Google Drive</h3>'+
+    '<p class="small">Conectando o seu Drive, o backup vai direto para uma pasta do app na sua conta — só arquivos criados por este app ficam acessíveis a ele (permissão <em>drive.file</em>). '+
+    'O backup é completo e inclui suas notas clínicas: ele só sai do celular quando você autoriza aqui. Guarde-o como guardaria um prontuário.</p>'+
+    (s.driveConnected?'<p class="small"><span class="chip paid">Drive conectado</span> Último envio: '+esc(last)+'.</p>'
+      :'<p class="small"><span class="chip pending">Drive não conectado</span> Último envio: '+esc(last)+'.</p>')+
+    '<div class="field"><label>Client ID do Google <span class="hint">(configuração única)</span></label>'+
+    '<input type="text" id="driveClientId" value="'+esc(s.driveClientId)+'" placeholder="000000000000-xxxx.apps.googleusercontent.com">'+
+    '<p class="small muted">Sem esse código o Google não autoriza a conexão. Para gerar: no Google Cloud Console, crie um projeto, ative a <strong>Google Drive API</strong>, '+
+    'vá em <strong>APIs e serviços → Credenciais → Criar credenciais → ID do cliente OAuth → Aplicativo da Web</strong> e cadastre como origem autorizada o endereço onde este app abre. '+
+    'A conexão direta funciona com o app aberto por um endereço <strong>https</strong>; aberto como arquivo local, o Google pode bloquear — nesse caso, use o backup por arquivo abaixo, que sempre funciona.</p></div>'+
+    '<div class="btnrow"><button class="btn ghost" data-action="save-drive-client">Salvar Client ID</button>'+
+    '<button class="btn" data-action="connect-drive">'+(s.driveConnected?"Reconectar Google Drive":"Conectar Google Drive")+'</button></div>'+
+    '<div class="btnrow"><button class="btn" data-action="drive-backup-now">Enviar backup para o Drive agora</button></div>'+
+    '<p class="small muted">Se passarem 7 dias do último backup e você abrir o app conectada, eu tento enviar automaticamente e aviso discretamente. Se a autorização expirar, peço reconexão com um toque, sem perder nada.</p></section>';
+}
+function viewConfig(){
+  var s=state.settings;
+  var lastBackup=[s.lastBackupAt,s.lastDriveBackupAt].filter(Boolean).sort().pop();
+  return backBtn()+'<h1>Configurações</h1>'+
+    '<form id="settingsForm" class="card"><h3>Padrões dos atendimentos</h3>'+
+    '<div class="grid2"><div class="field"><label>Valor padrão da sessão (R$)</label><input type="number" name="defaultFee" step="0.01" min="0" value="'+esc(s.defaultFee)+'"></div>'+
+    '<div class="field"><label>Duração padrão (min)</label><input type="number" name="defaultDuration" min="10" step="5" value="'+esc(s.defaultDuration)+'"></div></div>'+
+    '<div class="field"><label>Seu link de vídeo padrão</label><input type="text" name="videoLink" value="'+esc(s.videoLink)+'" placeholder="https://meet.google.com/…"></div>'+
+    '<div class="field"><label>Chave Pix para cobrança</label><input type="text" name="pixKey" value="'+esc(s.pixKey)+'"></div>'+
+    '<div class="grid2"><div class="field"><label>Trabalho a partir de</label><input type="time" name="workStart" value="'+esc(s.workStart)+'"></div>'+
+    '<div class="field"><label>Até</label><input type="time" name="workEnd" value="'+esc(s.workEnd)+'"></div></div>'+
+    '<button class="btn block" type="submit">Salvar padrões</button></form>'+
+    '<section class="card"><h3>PIN de abertura</h3><p class="small muted">'+
+    (s.pinHash?"PIN ativado. Ele é uma trava de conveniência neste aparelho — não substitui a senha do celular."
+      :"Opcional: um PIN para abrir o app, caso alguém pegue seu celular desbloqueado.")+'</p>'+
+    '<div class="field"><label>'+(s.pinHash?"Novo PIN (4 a 8 números)":"Criar PIN (4 a 8 números)")+'</label><input type="password" id="pinInput" inputmode="numeric" autocomplete="new-password"></div>'+
+    '<div class="btnrow"><button class="btn ghost" data-action="set-pin">'+(s.pinHash?"Trocar PIN":"Ativar PIN")+'</button>'+
+    (s.pinHash?'<button class="btn danger" data-action="remove-pin">Remover PIN</button>':"")+'</div></section>'+
+    driveSection()+
+    '<section class="card"><h3>Backup por arquivo</h3>'+
+    '<p class="small">Último backup: '+(lastBackup?esc(new Date(lastBackup).toLocaleString("pt-BR")):"nenhum ainda")+'.</p>'+
+    '<p class="small muted">Ao exportar, se o Android oferecer a folha de compartilhamento, você escolhe salvar no Google Drive, mandar para seu e-mail ou WhatsApp. '+
+    'Se não oferecer, o arquivo JSON datado baixa para a pasta Downloads. Recomendo guardar fora do celular (Drive ou e-mail): se o aparelho quebrar ou for trocado, seus dados voltam pela importação.</p>'+
+    '<div class="btnrow"><button class="btn" data-action="export-backup">Exportar backup</button>'+
+    '<label class="btn ghost" style="flex:1">Importar backup<input type="file" id="importFile" accept="application/json,.json" hidden></label></div>'+
+    '<p class="small muted">Importar substitui os dados atuais pelos do arquivo. Faça um backup antes, por segurança.</p></section>'+
+    '<section class="card"><h3>Levar o app para outro aparelho</h3>'+
+    '<p class="small muted">Baixe o arquivo do app, abra no Chrome do Android e adicione à tela inicial (três pontinhos ⋮ → “Adicionar à tela inicial”). Depois importe seu backup lá.</p>'+
+    '<div class="btnrow"><button class="btn ghost" data-action="download-app">Baixar o app (arquivo HTML)</button></div></section>'+
+    '<section class="card"><h3>Apagar tudo deste aparelho</h3>'+
+    '<p class="small muted">Remove pacientes, sessões, notas e configurações deste celular. Não apaga backups já guardados no Drive ou em arquivo.</p>'+
+    '<button class="btn danger block" data-action="erase-all">Apagar todos os dados</button></section>';
+}
+function viewPrivacidade(){
+  return backBtn()+'<h1>Privacidade e sigilo</h1><section class="card">'+
+    '<p><strong>Os dados ficam só neste celular</strong>, no armazenamento do navegador onde o app foi aberto. Nada é enviado para servidor nenhum por conta própria.</p>'+
+    '<p>As únicas saídas são as que você toca: mensagens de WhatsApp (só com o texto do modelo, <strong>nunca com nota clínica</strong>), o backup que você exporta e o backup no seu Google Drive, quando você conecta e autoriza.</p>'+
+    '<p>Como psicóloga, você responde pelo sigilo e pela guarda dos registros (Código de Ética e LGPD). Cuidados práticos: PIN de abertura ativado, celular com senha, backup semanal guardado fora do aparelho e atenção ao compartilhar o arquivo de backup — ele contém tudo, inclusive notas clínicas.</p>'+
+    '<p class="muted small">Se trocar de celular: exporte o backup aqui, baixe o app no aparelho novo, abra no Chrome, adicione à tela inicial e importe o backup.</p></section>';
+}
+</script>
+<script>
+/* ---------- utilidades de interface ---------- */
+var toastTimer=null;
+function toast(msg){
+  var el=document.getElementById("toast");
+  el.textContent=msg; el.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){el.classList.remove("show");},3400);
+}
+var pendingConfirm=null;
+function confirmBox(title,text,confirmLabel,onOk){
+  pendingConfirm=onOk;
+  document.getElementById("overlay").innerHTML=
+    '<div class="overlay"><div class="sheetbox" role="dialog" aria-modal="true"><h2 style="margin-top:0">'+esc(title)+'</h2>'+
+    '<p>'+esc(text)+'</p><div class="btnrow"><button class="btn danger" data-action="confirm-yes">'+esc(confirmLabel)+'</button>'+
+    '<button class="btn ghost" data-action="confirm-no">Voltar</button></div></div></div>';
+}
+function closeOverlay(){ document.getElementById("overlay").innerHTML=""; pendingConfirm=null; }
+function copyText(text){
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){toast("Texto copiado.");},function(){fallbackCopy(text);});
+  } else fallbackCopy(text);
+}
+function fallbackCopy(text){
+  var ta=document.createElement("textarea"); ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand("copy"); toast("Texto copiado."); }catch(e){ toast("Não consegui copiar automaticamente."); }
+  document.body.removeChild(ta);
+}
+function downloadBlob(blob,filename){
+  var url=URL.createObjectURL(blob), a=document.createElement("a");
+  a.href=url; a.download=filename; document.body.appendChild(a); a.click();
+  setTimeout(function(){URL.revokeObjectURL(url); a.remove();},800);
+}
+function backupFilename(){ return "atendimentos-luana-backup-"+todayKey()+".json"; }
+function backupJson(){ return JSON.stringify({app:"atendimentos-luana",exportedAt:new Date().toISOString(),state:state},null,2); }
+function markBackupDone(){
+  state.settings.lastBackupAt=new Date().toISOString();
+  state.settings.backupSnoozeUntil="";
+  save(false);
+}
+function exportBackup(){
+  var file;
+  try{ file=new File([backupJson()],backupFilename(),{type:"application/json"}); }catch(e){ file=null; }
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+    navigator.share({files:[file],title:"Backup Atendimentos Luana",text:"Backup dos atendimentos — guarde fora do celular (Drive ou e-mail)."})
+      .then(function(){ markBackupDone(); toast("Backup compartilhado. Guarde-o fora do celular."); render(); })
+      .catch(function(err){ if(err&&err.name!=="AbortError"){ downloadBlob(new Blob([backupJson()],{type:"application/json"}),backupFilename()); markBackupDone(); toast("Backup baixado para Downloads."); render(); } });
+  } else {
+    downloadBlob(new Blob([backupJson()],{type:"application/json"}),backupFilename());
+    markBackupDone(); toast("Backup baixado para a pasta Downloads."); render();
+  }
+}
+function downloadApp(){
+  var clone=document.documentElement.cloneNode(true);
+  ["app","overlay","toast","bottomnav"].forEach(function(id){
+    var n=clone.querySelector("#"+id); if(n) n.innerHTML="";
+  });
+  var html="<!doctype html>\n"+clone.outerHTML;
+  var file=null;
+  try{ file=new File([html],"atendimentos-luana.html",{type:"text/html"}); }catch(e){}
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+    navigator.share({files:[file],title:"Atendimentos Luana"}).catch(function(err){
+      if(err&&err.name!=="AbortError") downloadBlob(new Blob([html],{type:"text/html"}),"atendimentos-luana.html");
+    });
+  } else {
+    downloadBlob(new Blob([html],{type:"text/html"}),"atendimentos-luana.html");
+    toast("Arquivo do app baixado. Abra-o no Chrome e adicione à tela inicial.");
+  }
+}
+function downloadCsv(){
+  var rows=sheetRows();
+  var lines=[["Paciente","1ª data","2ª data","3ª data","4ª data","Obs."]];
+  rows.forEach(function(r){
+    var cells=[0,1,2,3].map(function(i){
+      var s=r.cells[i]; if(!s) return "";
+      return fmtDate(s.date)+(s.status==="realizada"?" (realizada)":s.status==="falta"?" (falta)":"")+(s.paid?" (pago)":"");
+    });
+    lines.push([r.patient?r.patient.name:""].concat(cells).concat([r.patient?(r.patient.adminObs||""):""]));
+  });
+  lines.push([]); lines.push(["Lembretes",state.settings.sheetReminders||""]);
+  var csv="\ufeff"+lines.map(function(l){
+    return l.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(";");
+  }).join("\r\n");
+  downloadBlob(new Blob([csv],{type:"text/csv;charset=utf-8"}),"atendimentos-luana-"+sheetMonth+".csv");
+  toast("CSV baixado — abre no Excel e no Google Planilhas.");
+}
+
+/* ---------- Google Drive (OAuth drive.file, upload direto) ---------- */
+var driveToken="", driveTokenClient=null;
+function loadGis(cb){
+  if(window.google&&google.accounts&&google.accounts.oauth2){ cb(true); return; }
+  var sc=document.createElement("script");
+  sc.src="https://accounts.google.com/gsi/client"; sc.async=true;
+  sc.onload=function(){ cb(!!(window.google&&google.accounts)); };
+  sc.onerror=function(){ cb(false); };
+  document.head.appendChild(sc);
+}
+function requestDriveToken(interactive,onOk,onErr){
+  var clientId=state.settings.driveClientId.trim();
+  if(!clientId){ onErr("Falta o Client ID do Google. Cole o código em Configurações → Backup no Google Drive e salve."); return; }
+  loadGis(function(ok){
+    if(!ok){ onErr("Não consegui carregar o login do Google. Confira a internet e tente de novo."); return; }
+    try{
+      driveTokenClient=google.accounts.oauth2.initTokenClient({
+        client_id:clientId,
+        scope:"https://www.googleapis.com/auth/drive.file",
+        callback:function(resp){
+          if(resp&&resp.access_token){
+            driveToken=resp.access_token;
+            state.settings.driveConnected=true; save(false);
+            onOk(driveToken);
+          } else onErr("O Google não autorizou agora. Tente conectar de novo.");
+        },
+        error_callback:function(){ onErr("A autorização do Google foi cancelada ou bloqueada. Toque em conectar para tentar de novo."); }
+      });
+      driveTokenClient.requestAccessToken({prompt:interactive?"consent":""});
+    }catch(e){ onErr("O Google bloqueou a conexão neste endereço. O backup por arquivo continua funcionando."); }
+  });
+}
+function driveFetch(url,options){
+  options=options||{}; options.headers=Object.assign({},options.headers||{},{"Authorization":"Bearer "+driveToken});
+  return fetch(url,options).then(function(r){
+    if(r.status===401){ driveToken=""; throw new Error("auth"); }
+    if(!r.ok) throw new Error("drive-"+r.status);
+    return r.json().catch(function(){return {};});
+  });
+}
+function ensureDriveFolder(){
+  if(state.settings.driveFolderId) return Promise.resolve(state.settings.driveFolderId);
+  var q=encodeURIComponent("name='Atendimentos Luana (backup)' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+  return driveFetch("https://www.googleapis.com/drive/v3/files?q="+q+"&fields=files(id,name)").then(function(res){
+    if(res.files&&res.files.length){
+      state.settings.driveFolderId=res.files[0].id; save(false);
+      return state.settings.driveFolderId;
+    }
+    return driveFetch("https://www.googleapis.com/drive/v3/files",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({name:"Atendimentos Luana (backup)",mimeType:"application/vnd.google-apps.folder"})
+    }).then(function(folder){
+      state.settings.driveFolderId=folder.id; save(false);
+      return folder.id;
+    });
+  });
+}
+function uploadBackupToDrive(){
+  return ensureDriveFolder().then(function(folderId){
+    var boundary="luana"+Date.now();
+    var metadata={name:backupFilename(),parents:[folderId],mimeType:"application/json"};
+    var body="--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(metadata)+
+      "\r\n--"+boundary+"\r\nContent-Type: application/json\r\n\r\n"+backupJson()+"\r\n--"+boundary+"--";
+    return driveFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,createdTime",{
+      method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body:body
+    });
+  }).then(function(){
+    state.settings.lastDriveBackupAt=new Date().toISOString();
+    state.settings.lastBackupAt=state.settings.lastDriveBackupAt;
+    state.settings.backupSnoozeUntil="";
+    save(false);
+  });
+}
+function driveBackupFlow(interactive,silent){
+  var run=function(){
+    uploadBackupToDrive().then(function(){
+      toast(silent?"Backup semanal enviado ao seu Google Drive.":"Backup enviado ao seu Google Drive.");
+      render();
+    }).catch(function(err){
+      if(err&&err.message==="auth"){
+        state.settings.driveConnected=false; save(false);
+        toast("A autorização do Drive expirou. Toque em reconectar — seus dados estão intactos.");
+        if(view==="mais") render();
+      } else if(!silent) toast("Não consegui enviar ao Drive agora. Tente de novo ou use o backup por arquivo.");
+    });
+  };
+  if(driveToken){ run(); return; }
+  requestDriveToken(interactive,run,function(msg){ if(!silent) toast(msg); else if(view==="mais") render(); });
+}
+function maybeAutoDriveBackup(){
+  var s=state.settings;
+  if(!s.driveConnected||!s.driveClientId||!state.patients.length) return;
+  var last=s.lastDriveBackupAt?new Date(s.lastDriveBackupAt).getTime():0;
+  if(Date.now()-last>7*86400000) setTimeout(function(){ driveBackupFlow(false,true); },1200);
+}
+
+/* ---------- notificações ---------- */
+function notify(title,body){
+  if(!("Notification" in window)||Notification.permission!=="granted") return false;
+  try{ new Notification(title,{body:body}); return true; }catch(e){ return false; }
+}
+function testNotification(){
+  if(!("Notification" in window)){ toast("Este navegador não suporta notificações."); return; }
+  if(Notification.permission==="granted"){
+    notify("Atendimentos Luana","Funcionou! É assim que eu aviso das sessões próximas.");
+    toast("Notificação de teste enviada.");
+  } else if(Notification.permission==="denied"){
+    toast("Notificações bloqueadas no navegador. Libere nas configurações do site/app.");
+  } else {
+    Notification.requestPermission().then(function(p){
+      if(p==="granted"){ notify("Atendimentos Luana","Funcionou! É assim que eu aviso das sessões próximas."); }
+      else toast("Permissão não concedida. A central de lembretes continua aqui no app.");
+      render();
+    });
+  }
+}
+function checkSessionNotifications(){
+  if(!("Notification" in window)||Notification.permission!=="granted") return;
+  var now=new Date(), t=todayKey();
+  state.sessions.filter(function(s){return s.status==="agendada"&&s.date===t;}).forEach(function(s){
+    var parts=s.time.split(":"), start=new Date(now.getFullYear(),now.getMonth(),now.getDate(),+parts[0],+parts[1]);
+    var mins=(start-now)/60000;
+    if(mins>0&&mins<=120&&!state.notified[s.id]){
+      var p=patientById(s.patientId);
+      if(notify("Sessão às "+s.time,(p?p.name:"Paciente")+" — prepare o link e o ambiente.")){
+        state.notified[s.id]=new Date().toISOString(); save(false);
+      }
+    }
+  });
+}
+
+/* ---------- primeira abertura e PIN ---------- */
+function heartSvg(size){
+  return '<svg viewBox="0 0 100 100" width="'+size+'" height="'+size+'" aria-hidden="true"><path d="M50 78c-16-10-26-20-26-33 0-8 6-14 13-14 5 0 10 3 13 7 3-4 8-7 13-7 7 0 13 6 13 14 0 13-10 23-26 33z" fill="#f7f3ea"/></svg>';
+}
+function showWelcome(){
+  document.getElementById("overlay").innerHTML=
+  '<div class="overlay"><div class="sheetbox"><div class="welcome">'+
+  '<div class="heart">'+heartSvg(42)+'</div>'+
+  '<h1>Olá, Luana</h1>'+
+  '<p>Este cantinho foi feito para você organizar seus atendimentos com leveza — agenda, lembretes, mensagens prontas e a sua planilha preenchida sozinha.</p>'+
+  '<p class="muted small">Funciona no seu celular, fora do Muse, e seus dados ficam só no seu aparelho.</p>'+
+  '<div class="steps"><i class="on"></i><i></i><i></i></div>'+
+  '<div class="btnrow"><button class="btn" data-action="welcome-start">Começar (menos de 1 minuto)</button></div>'+
+  '<div class="btnrow"><button class="btn ghost" data-action="welcome-skip">Pular tudo e configurar depois</button></div>'+
+  '</div></div></div>';
+}
+function showSetup(){
+  var s=state.settings;
+  document.getElementById("overlay").innerHTML=
+  '<div class="overlay"><div class="sheetbox">'+
+  '<h1 style="font-size:1.35rem">Do seu jeito</h1><p class="muted small">Tudo opcional — pule o que não quiser preencher agora.</p>'+
+  '<div class="steps"><i class="on"></i><i class="on"></i><i></i></div>'+
+  '<form id="setupForm">'+
+  '<div class="grid2"><div class="field"><label>Valor da sessão (R$)</label><input type="number" name="defaultFee" step="0.01" min="0" value="'+esc(s.defaultFee)+'" placeholder="Ex.: 150"></div>'+
+  '<div class="field"><label>Duração (min)</label><input type="number" name="defaultDuration" min="10" step="5" value="'+esc(s.defaultDuration)+'"></div></div>'+
+  '<div class="field"><label>Seu link de vídeo</label><input type="text" name="videoLink" value="'+esc(s.videoLink)+'" placeholder="https://meet.google.com/…"></div>'+
+  '<div class="field"><label>Chave Pix (para cobrança gentil)</label><input type="text" name="pixKey" value="'+esc(s.pixKey)+'"></div>'+
+  '<div class="grid2"><div class="field"><label>Trabalho a partir de</label><input type="time" name="workStart" value="'+esc(s.workStart)+'"></div>'+
+  '<div class="field"><label>Até</label><input type="time" name="workEnd" value="'+esc(s.workEnd)+'"></div></div>'+
+  '<div class="field"><label>PIN de abertura <span class="hint">(opcional, 4 a 8 números)</span></label><input type="password" name="pin" inputmode="numeric" autocomplete="new-password"></div>'+
+  '<div class="btnrow"><button class="btn" type="submit">Salvar e cadastrar a primeira paciente</button></div>'+
+  '<div class="btnrow"><button class="btn ghost" type="button" data-action="welcome-skip">Pular tudo</button></div>'+
+  '</form></div></div>';
+}
+function showFirstPatientSuccess(patient){
+  var sessions=upcomingSessions(patient.id).slice(0,4);
+  var first=sessions[0];
+  document.getElementById("overlay").innerHTML=
+  '<div class="overlay"><div class="sheetbox">'+
+  '<div class="welcome"><div class="heart">'+heartSvg(42)+'</div><h1 style="font-size:1.4rem">Pronto, Luana!</h1>'+
+  '<p>'+esc(patient.name)+' já está na sua agenda. Gerei as próximas 4 sessões:</p></div>'+
+  '<section class="card">'+sessions.map(function(s){
+    return '<div class="listrow"><span aria-hidden="true">○</span><div style="flex:1">'+esc(fmtDateLong(s.date))+' às '+esc(s.time)+'</div><span class="chip">'+money(s.fee)+'</span></div>';
+  }).join("")+'</section>'+
+  '<p class="small muted">Próximo passo, se quiser: enviar as boas-vindas com um toque. A mensagem já vai escrita, você só confere e envia.</p>'+
+  '<div class="btnrow">'+(first&&patient.whatsapp?'<a class="btn wa" href="'+esc(waLink(patient,fillTemplate(state.templates.boasVindas,patient,first)))+'" target="_blank" rel="noopener">Enviar boas-vindas no WhatsApp</a>':"")+'</div>'+
+  '<div class="btnrow"><button class="btn ghost" data-action="finish-onboarding">Ir para o meu dia</button></div>'+
+  '</div></div>';
+}
+function showLock(){
+  document.getElementById("overlay").innerHTML=
+  '<div class="overlay"><div class="sheetbox"><div class="welcome">'+
+  '<div class="heart">'+heartSvg(42)+'</div><h1 style="font-size:1.4rem">Atendimentos Luana</h1>'+
+  '<p class="muted">Digite seu PIN para abrir.</p></div>'+
+  '<form id="lockForm"><div class="field"><label>PIN</label><input type="password" name="pin" inputmode="numeric" autocomplete="current-password" required></div>'+
+  '<button class="btn block" type="submit">Abrir</button></form>'+
+  '<div class="btnrow"><button class="btn ghost" data-action="forgot-pin">Esqueci o PIN</button></div>'+
+  '</div></div>';
+}
+function isUnlocked(){
+  try{ return sessionStorage.getItem("atendimentosLuana.unlocked")==="1"; }catch(e){ return false; }
+}
+function setUnlocked(){
+  try{ sessionStorage.setItem("atendimentosLuana.unlocked","1"); }catch(e){}
+}
+</script>
+<script>
+/* ---------- ações ---------- */
+document.addEventListener("click",function(ev){
+  var el=ev.target.closest("[data-action]"); if(!el) return;
+  var action=el.getAttribute("data-action"), id=el.getAttribute("data-id");
+  if(action==="goto"){
+    view=el.getAttribute("data-view"); sub=el.getAttribute("data-sub")||"";
+    if(view!=="pacientes"){ editingPatientId=""; guidedFirst=false; }
+    render();
+  }
+  else if(action==="dismiss-install"){ state.settings.installDismissed=true; save(false); render(); }
+  else if(action==="download-app"){ downloadApp(); }
+  else if(action==="export-backup"){ exportBackup(); }
+  else if(action==="snooze-backup"){
+    state.settings.backupSnoozeUntil=new Date(Date.now()+7*86400000).toISOString(); save(false); render();
+  }
+  else if(action==="new-patient"){ editingPatientId="new"; guidedFirst=false; view="pacientes"; render(); }
+  else if(action==="new-patient-guided"){ editingPatientId="new"; guidedFirst=true; view="pacientes"; render(); }
+  else if(action==="edit-patient"){ editingPatientId=id; guidedFirst=false; view="pacientes"; render(); }
+  else if(action==="cancel-patient"){ editingPatientId=""; guidedFirst=false; render(); }
+  else if(action==="delete-patient"){
+    var p=patientById(id);
+    confirmBox("Excluir paciente?","Isso apaga "+(p?p.name:"a paciente")+", todas as sessões e notas dela deste aparelho. Não dá para desfazer sem backup.","Excluir definitivamente",function(){
+      state.patients=state.patients.filter(function(x){return x.id!==id;});
+      state.sessions=state.sessions.filter(function(s){return s.patientId!==id;});
+      editingPatientId=""; save(); closeOverlay(); render(); toast("Paciente excluída.");
+    });
+  }
+  else if(action==="patient-sessions"){
+    var box=document.getElementById("ps-"+id);
+    if(box){
+      if(box.innerHTML){ box.innerHTML=""; }
+      else{
+        var list=patientSessions(id).filter(function(s){return s.date>=todayKey()||s.status==="agendada";}).slice(0,8);
+        box.innerHTML=list.length?list.map(function(s){return sessionCard(s,true);}).join("")
+          :'<p class="muted small" style="margin-top:.6rem">Nenhuma sessão futura. Se ela está ativa, confira o dia/horário fixo em Editar.</p>';
+      }
+    }
+  }
+  else if(action==="set-status"){
+    var s=sessionById(id); if(!s) return;
+    s.status=el.getAttribute("data-status");
+    var pat=patientById(s.patientId); ensureUpcoming(pat); save(); render();
+    toast(s.status==="falta"?"Falta registrada.":s.status==="cancelada"?"Sessão cancelada — a próxima já foi gerada.":"Sessão reaberta.");
+  }
+  else if(action==="save-note"){
+    var sn=sessionById(id), ta=document.querySelector('[data-note="'+id+'"]');
+    if(sn&&ta){ sn.note=ta.value; save(); toast("Nota de evolução salva (só neste aparelho)."); }
+  }
+  else if(action==="reschedule"){
+    var sr=sessionById(id);
+    var dEl=document.querySelector('[data-resched-date="'+id+'"]'), tEl=document.querySelector('[data-resched-time="'+id+'"]');
+    if(sr&&dEl&&tEl&&dEl.value&&tEl.value){
+      sr.date=dEl.value; sr.time=tEl.value; sr.status="agendada";
+      ensureUpcoming(patientById(sr.patientId)); save(); render(); toast("Sessão remarcada para "+fmtDate(sr.date)+" às "+sr.time+".");
+    } else toast("Escolha a nova data e o horário.");
+  }
+  else if(action==="delete-session"){
+    confirmBox("Excluir sessão?","A sessão sai da agenda e da planilha. Se for do horário fixo, uma nova será gerada para manter 4 à frente.","Excluir sessão",function(){
+      var sd=sessionById(id);
+      state.sessions=state.sessions.filter(function(x){return x.id!==id;});
+      if(sd) ensureUpcoming(patientById(sd.patientId));
+      save(); closeOverlay(); render(); toast("Sessão excluída.");
+    });
+  }
+  else if(action==="copy-text"){ copyText(el.getAttribute("data-text")||""); }
+  else if(action==="copy-template"||action==="send-template"){
+    var key=el.getAttribute("data-key");
+    var sel=document.getElementById("templatePatient");
+    var pat2=sel?patientById(sel.value):null;
+    var ta2=document.querySelector('[name="tpl_'+key+'"]');
+    var text=ta2?ta2.value:state.templates[key];
+    var nextS=pat2?upcomingSessions(pat2.id)[0]:null;
+    var filled=pat2?fillTemplate(text,pat2,nextS):text;
+    if(action==="copy-template") copyText(filled);
+    else if(pat2&&pat2.whatsapp) window.open(waLink(pat2,filled),"_blank","noopener");
+    else toast("Escolha uma paciente ativa com WhatsApp cadastrado.");
+  }
+  else if(action==="print-sheet"){
+    confirmBox("Imprimir a folha","No Chrome do Android, toque nos três pontinhos ⋮ e em “Imprimir” (ou “Compartilhar → Imprimir”). A folha já sai formatada em A4 deitada, só com a tabela e os lembretes. Para guardar em PDF, escolha “Salvar como PDF” como impressora.","Entendi",function(){ closeOverlay(); });
+  }
+  else if(action==="download-csv"){ downloadCsv(); }
+  else if(action==="save-sheet-reminders"){
+    var srEl=document.getElementById("sheetReminders");
+    if(srEl){ state.settings.sheetReminders=srEl.value; save(); render(); toast("Lembretes da folha salvos."); }
+  }
+  else if(action==="test-notification"){ testNotification(); }
+  else if(action==="set-pin"){
+    var pin=document.getElementById("pinInput").value.trim();
+    if(!/^\d{4,8}$/.test(pin)){ toast("O PIN precisa ter de 4 a 8 números."); return; }
+    state.settings.pinHash=simpleHash(pin); setUnlocked(); save(false); render(); toast("PIN ativado para a abertura do app.");
+  }
+  else if(action==="remove-pin"){
+    confirmBox("Remover o PIN?","O app passará a abrir direto neste aparelho.","Remover PIN",function(){
+      state.settings.pinHash=""; save(false); closeOverlay(); render(); toast("PIN removido.");
+    });
+  }
+  else if(action==="save-drive-client"){
+    var cid=document.getElementById("driveClientId").value.trim();
+    state.settings.driveClientId=cid; save(false);
+    toast(cid?"Client ID salvo neste aparelho. Agora toque em conectar.":"Client ID apagado.");
+  }
+  else if(action==="connect-drive"){
+    var cidEl=document.getElementById("driveClientId");
+    if(cidEl&&cidEl.value.trim()){ state.settings.driveClientId=cidEl.value.trim(); save(false); }
+    requestDriveToken(true,function(){
+      toast("Google Drive conectado. Já pode enviar o backup."); render();
+    },function(msg){ toast(msg); });
+  }
+  else if(action==="drive-backup-now"){ driveBackupFlow(true,false); }
+  else if(action==="erase-all"){
+    confirmBox("Apagar todos os dados?","Pacientes, sessões, notas e configurações somem deste aparelho. Backups já guardados fora dele continuam existindo.","Apagar tudo",function(){
+      try{ localStorage.removeItem(LS_KEY); }catch(e){}
+      state=defaultState(); editingPatientId=""; guidedFirst=false; view="hoje"; sub="";
+      closeOverlay(); render(); showWelcome(); toast("Dados apagados deste aparelho.");
+    });
+  }
+  else if(action==="confirm-yes"){ var fn=pendingConfirm; pendingConfirm=null; if(fn) fn(); }
+  else if(action==="confirm-no"){ closeOverlay(); }
+  else if(action==="welcome-start"){ showSetup(); }
+  else if(action==="welcome-skip"){
+    state.settings.onboarded=true; save(false); closeOverlay(); view="hoje"; render();
+  }
+  else if(action==="finish-onboarding"){ closeOverlay(); view="hoje"; render(); }
+  else if(action==="forgot-pin"){
+    confirmBox("Esqueci o PIN","Por segurança, não há como recuperar o PIN. O caminho é apagar os dados deste aparelho e importar seu backup (Drive ou arquivo), que traz tudo de volta.","Apagar e recomeçar",function(){
+      try{ localStorage.removeItem(LS_KEY); }catch(e){}
+      state=defaultState(); closeOverlay(); render(); showWelcome();
+    });
+  }
+});
+document.addEventListener("change",function(ev){
+  var el=ev.target.closest("[data-action]"); 
+  if(el){
+    var action=el.getAttribute("data-action"), id=el.getAttribute("data-id");
+    if(action==="toggle-done"){
+      var s=sessionById(id); if(!s) return;
+      s.status=el.checked?"realizada":"agendada";
+      ensureUpcoming(patientById(s.patientId)); save(); render();
+      if(el.checked) toast("Sessão realizada. A próxima já entrou na agenda.");
+      return;
+    }
+    if(action==="toggle-paid"){
+      var sp=sessionById(id); if(!sp) return;
+      sp.paid=el.checked;
+      if(el.checked&&!sp.payMethod) sp.payMethod="Pix";
+      save(); render(); toast(el.checked?"Pagamento registrado.":"Pagamento desmarcado.");
+      return;
+    }
+    if(action==="pay-method"){
+      var sm=sessionById(id); if(sm){ sm.payMethod=el.value; if(el.value) sm.paid=true; save(); render(); }
+      return;
+    }
+    if(action==="checklist"){
+      var t=todayKey();
+      if(!state.checklist[t]) state.checklist[t]={pre:{},post:{}};
+      state.checklist[t][el.getAttribute("data-key")][el.getAttribute("data-idx")]=el.checked;
+      save(false); return;
+    }
+  }
+  if(ev.target.id==="sheetMonth"){ sheetMonth=ev.target.value||sheetMonth; render(); }
+  if(ev.target.id==="financeMonth"){ financeMonth=ev.target.value||financeMonth; render(); }
+  if(ev.target.id==="importFile"&&ev.target.files&&ev.target.files[0]){
+    var file=ev.target.files[0], reader=new FileReader();
+    reader.onload=function(){
+      try{
+        var data=JSON.parse(reader.result);
+        var imported=data.state||data;
+        if(!imported||!Array.isArray(imported.patients)||!Array.isArray(imported.sessions)) throw new Error("formato");
+        confirmBox("Importar backup?","Os dados atuais deste aparelho serão substituídos pelos do arquivo ("+imported.patients.length+" paciente(s)).","Importar e substituir",function(){
+          var d=defaultState();
+          imported.settings=Object.assign(d.settings,imported.settings||{});
+          imported.templates=Object.assign(d.templates,imported.templates||{});
+          imported.checklist=imported.checklist||{}; imported.notified=imported.notified||{};
+          imported.settings.onboarded=true;
+          state=imported; ensureAll(); save(); closeOverlay(); view="hoje"; sub=""; render();
+          toast("Backup importado. Bem-vinda de volta, Luana!");
+        });
+      }catch(e){ toast("Esse arquivo não parece um backup válido do app."); }
+    };
+    reader.readAsText(file);
+  }
+});
+document.addEventListener("input",function(ev){
+  if(ev.target.id==="patientSearch"){
+    patientFilter=ev.target.value;
+    var list=document.getElementById("patientsList");
+    if(list) list.innerHTML=patientsListHtml();
+  }
+});
+document.addEventListener("submit",function(ev){
+  var form=ev.target;
+  if(form.id==="patientForm"){
+    ev.preventDefault();
+    var fd=new FormData(form);
+    var existing=editingPatientId&&editingPatientId!=="new"?patientById(editingPatientId):null;
+    var wasGuided=guidedFirst&&!existing;
+    var p=existing||{id:uid()};
+    var oldWeekday=p.weekday, oldTime=p.time;
+    p.name=String(fd.get("name")||"").trim();
+    p.whatsapp=String(fd.get("whatsapp")||"").trim();
+    p.weekday=Number(fd.get("weekday")); p.time=String(fd.get("time")||"");
+    p.fee=fd.get("fee")===""||fd.get("fee")==null?"":Number(fd.get("fee"));
+    p.duration=Number(fd.get("duration"))||Number(state.settings.defaultDuration)||50;
+    p.email=String(fd.get("email")||"").trim();
+    p.birth=String(fd.get("birth")||"");
+    p.status=String(fd.get("status")||"ativo");
+    p.emergency=String(fd.get("emergency")||"").trim();
+    p.video=String(fd.get("video")||"").trim();
+    p.adminObs=String(fd.get("adminObs")||"").trim();
+    p.clinicalNotes=String(fd.get("clinicalNotes")||"").trim();
+    if(!p.name||!p.whatsapp||!p.time){ toast("Nome, WhatsApp e horário são obrigatórios."); return; }
+    if(!existing) state.patients.push(p);
+    if(p.status!=="ativo"){
+      state.sessions=state.sessions.filter(function(s){
+        return !(s.patientId===p.id&&s.status==="agendada"&&s.date>=todayKey());
+      });
+    } else if(existing&&(oldWeekday!==p.weekday||oldTime!==p.time)){
+      state.sessions=state.sessions.filter(function(s){
+        return !(s.patientId===p.id&&s.type==="fixa"&&s.status==="agendada"&&s.date>=todayKey());
+      });
+    }
+    ensureUpcoming(p); save();
+    editingPatientId=""; guidedFirst=false;
+    if(wasGuided){
+      state.settings.onboarded=true; save(false);
+      view="hoje"; render(); showFirstPatientSuccess(p);
+    } else {
+      view="pacientes"; render();
+      toast(existing?"Paciente atualizada.":"Paciente cadastrada — 4 sessões geradas.");
+    }
+  }
+  else if(form.id==="avulsaForm"){
+    ev.preventDefault();
+    var fd2=new FormData(form), pat=patientById(fd2.get("patientId"));
+    if(!pat) return;
+    var s=makeSession(pat,String(fd2.get("date")),String(fd2.get("time")),"avulsa");
+    state.sessions.push(s); save(); render(); toast("Sessão avulsa adicionada.");
+  }
+  else if(form.id==="settingsForm"){
+    ev.preventDefault();
+    var fd3=new FormData(form);
+    state.settings.defaultFee=fd3.get("defaultFee")===""?"":Number(fd3.get("defaultFee"));
+    state.settings.defaultDuration=Number(fd3.get("defaultDuration"))||50;
+    state.settings.videoLink=String(fd3.get("videoLink")||"").trim();
+    state.settings.pixKey=String(fd3.get("pixKey")||"").trim();
+    state.settings.workStart=String(fd3.get("workStart")||"08:00");
+    state.settings.workEnd=String(fd3.get("workEnd")||"20:00");
+    save(false); render(); toast("Padrões salvos.");
+  }
+  else if(form.id==="templatesForm"){
+    ev.preventDefault();
+    var fd4=new FormData(form);
+    Object.keys(TEMPLATE_LABELS).forEach(function(k){
+      state.templates[k]=String(fd4.get("tpl_"+k)||"");
+    });
+    save(false); toast("Modelos salvos com a sua voz.");
+  }
+  else if(form.id==="setupForm"){
+    ev.preventDefault();
+    var fd5=new FormData(form);
+    state.settings.defaultFee=fd5.get("defaultFee")===""?"":Number(fd5.get("defaultFee"));
+    state.settings.defaultDuration=Number(fd5.get("defaultDuration"))||50;
+    state.settings.videoLink=String(fd5.get("videoLink")||"").trim();
+    state.settings.pixKey=String(fd5.get("pixKey")||"").trim();
+    state.settings.workStart=String(fd5.get("workStart")||"08:00");
+    state.settings.workEnd=String(fd5.get("workEnd")||"20:00");
+    var pin=String(fd5.get("pin")||"").trim();
+    if(pin){
+      if(!/^\d{4,8}$/.test(pin)){ toast("O PIN precisa ter de 4 a 8 números — ou deixe em branco."); return; }
+      state.settings.pinHash=simpleHash(pin); setUnlocked();
+    }
+    save(false); closeOverlay();
+    editingPatientId="new"; guidedFirst=true; view="pacientes"; render();
+    toast("Pronto! Agora a primeira paciente.");
+  }
+  else if(form.id==="lockForm"){
+    ev.preventDefault();
+    var fd6=new FormData(form);
+    if(simpleHash(String(fd6.get("pin")||""))===state.settings.pinHash){
+      setUnlocked(); closeOverlay(); render(); maybeAutoDriveBackup();
+    } else toast("PIN incorreto. Tente de novo.");
+  }
+});
+
+/* ---------- início ---------- */
+(function init(){
+  document.getElementById("todayLabel").textContent=
+    new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
+  ensureAll(); save(false);
+  render();
+  if(state.settings.pinHash&&!isUnlocked()) showLock();
+  else if(!state.settings.onboarded) showWelcome();
+  else maybeAutoDriveBackup();
+  checkSessionNotifications();
+  setInterval(checkSessionNotifications,60000);
+})();
+</script>
+</body>
+</html>
