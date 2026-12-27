@@ -125,6 +125,18 @@ summary{min-height:42px;display:flex;align-items:center;cursor:pointer;font-weig
 .sheet .remind{border:1px solid #9db29c;min-height:84px;padding:.5rem;margin-top:.7rem;white-space:pre-wrap}
 @media(min-width:640px){.sheet table{font-size:.92rem}.sheet{padding:1.4rem 1.2rem}}
 .msgbox{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:.8rem;white-space:pre-wrap;font-size:.94rem}
+.notif-status{display:flex;gap:.6rem;align-items:flex-start;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:.8rem;margin:.6rem 0}
+.notif-status .dot{flex:none;width:14px;height:14px;border-radius:50%;margin-top:.25rem;background:#9db29c}
+.notif-status.granted .dot{background:var(--wa)} .notif-status.denied .dot{background:var(--danger)}
+.notif-status.default .dot{background:#d9a514}
+.feedback{border-radius:12px;padding:.8rem;margin-top:.7rem;font-weight:600;display:none}
+.feedback.show{display:block}
+.feedback.ok{background:var(--ok-bg);color:var(--brand)}
+.feedback.err{background:#fbe9e7;color:var(--danger)}
+.feedback.info{background:var(--warn-bg);color:#6b5410}
+.fixlist{margin:.5rem 0;padding-left:1.35rem}
+.fixlist li{margin:.55rem 0}
+.diag{color:var(--muted);font-size:.88rem;margin:.35rem 0}
 .search{margin:.6rem 0}
 hr.sep{border:none;border-top:1px solid var(--line);margin:1.1rem 0}
 @media print{
@@ -655,18 +667,47 @@ function viewMais(){
 function backBtn(){ return '<div class="btnrow no-print" style="margin-bottom:.4rem"><button class="btn small soft" data-action="goto" data-view="mais">‹ Voltar</button></div>'; }
 function viewLembretes(){
   var rems=reminders();
-  var perm=("Notification" in window)?Notification.permission:"unsupported";
-  var permText=perm==="granted"?"Notificações permitidas neste navegador.":perm==="denied"?
-    "As notificações estão bloqueadas nas configurações do navegador para este app.":"Notificações ainda não foram permitidas.";
-  return backBtn()+'<h1>Lembretes</h1>'+
-    '<section class="card"><h3>Notificação no celular</h3><p class="small">'+permText+'</p>'+
-    '<p class="small muted">Com o app aberto (ou instalado e recém-usado), eu aviso das sessões próximas. Com o app totalmente fechado, o navegador não deixa este arquivo acordar sozinho — para isso seria preciso um serviço conectado. Por isso a central abaixo e a fila de mensagens são o seu apoio diário.</p>'+
-    '<div class="btnrow"><button class="btn" data-action="test-notification">Testar notificação</button></div></section>'+
-    (rems.length?'<section class="card">'+rems.map(function(r){
+  var info=notificationStateInfo();
+  var upcoming=upcomingSessions();
+  var html=backBtn()+'<h1>Lembretes</h1>'+
+    '<section class="card"><h3>Notificação deste app</h3>'+
+    '<div class="notif-status '+info.state+'" role="status"><span class="dot" aria-hidden="true"></span><div>'+
+    '<strong>'+esc(info.title)+'</strong><div class="small">'+esc(info.text)+'</div></div></div>'+
+    '<p class="diag">Como o app está aberto agora: <strong>'+esc(openingModeText())+'</strong></p>'+
+    '<p class="diag">Service worker (quem entrega a notificação no Android): <strong>'+esc(swStateText())+'</strong></p>'+
+    '<div class="btnrow"><button class="btn ghost" data-action="request-notification-permission">Pedir permissão de notificação</button>'+
+    '<button class="btn" data-action="test-notification">Enviar notificação de teste agora</button></div>'+
+    '<div id="notifFeedback" class="feedback '+(notifFeedback?"show "+notifFeedbackKind:"")+'" role="status" aria-live="polite">'+esc(notifFeedback)+'</div>'+
+    '<p class="small muted" style="margin-top:.8rem"><strong>Sendo honesta com você:</strong> sem um servidor de push, o navegador só entrega a notificação deste app com ele aberto ou recém-usado. '+
+    'Com o app fechado por horas, o Android pode não disparar o aviso — eu não vou prometer o que não cumpro. '+
+    'Para aviso que chega mesmo com o app fechado, use a agenda do celular, logo abaixo.</p></section>'+
+    '<section class="card"><h3>Lembretes na agenda do celular <span class="chip paid">caminho confiável</span></h3>'+
+    '<p class="small">Gero um arquivo de agenda (.ics) com '+(upcoming.length?("as <strong>"+upcoming.length+" próximas sessões</strong> já agendadas"):"as próximas sessões agendadas")+
+    ', cada uma com dois alarmes: <strong>1 dia antes</strong> e <strong>2 horas antes</strong>. Importado no Google Agenda (ou no calendário do Android), o próprio celular avisa — mesmo com este app fechado.</p>'+
+    '<p class="small muted">No evento vai só o nome da paciente, “Atendimento online”, o horário e o link de vídeo, se houver. Nota clínica nunca entra.</p>'+
+    '<div class="btnrow"><button class="btn" data-action="download-ics"'+(upcoming.length?"":" disabled")+'>Adicionar lembretes à agenda do celular</button></div>'+
+    (upcoming.length?
+      '<ol class="fixlist small"><li>Toque no botão e baixe o arquivo <strong>lembretes-atendimentos-luana.ics</strong>.</li>'+
+      '<li>Abra o arquivo baixado (na notificação de download ou na pasta Downloads).</li>'+
+      '<li>Escolha <strong>Google Agenda</strong> / calendário do Android e confirme a importação.</li>'+
+      '<li>Confira se os alarmes de 1 dia e 2 horas estão ativos no Google Agenda.</li></ol>'+
+      '<p class="small muted">O arquivo é uma foto das sessões de agora. Daqui a algumas semanas, quando novas sessões forem geradas, toque no botão de novo para atualizar a agenda.</p>'
+      :'<p class="small muted">Ainda não há sessão futura agendada para exportar. Cadastre uma paciente com dia e horário fixos e volte aqui.</p>')+
+    '</section>'+
+    '<section class="card"><h3>Se a notificação não chegar, confira isto</h3>'+
+    '<ol class="fixlist">'+
+    '<li><strong>Abra pelo ícone instalado</strong> na tela inicial — não por uma aba do Chrome nem de dentro de outro app.</li>'+
+    '<li><strong>Permita as notificações:</strong> no Android, <em>Configurações → Apps → Atendimentos Luana</em> (ou <em>Chrome</em>, se abrir por ele) <em>→ Notificações → Permitir</em>. No Chrome, também vale conferir em <em>Controles do site → Permissões → Notificações</em>.</li>'+
+    '<li><strong>Tire da economia de bateria:</strong> <em>Configurações → Apps → Atendimentos Luana/Chrome → Bateria → Sem restrições</em> (ou “Não otimizar”). Em alguns aparelhos, também libere “atividade em segundo plano” e tire o app dos “aplicativos em suspensão”.</li>'+
+    '<li><strong>Confira o Não Perturbe</strong> (e modo foco/silencioso): se estiver ligado, o aviso pode chegar sem som ou ficar escondido. Se quiser ver na tela bloqueada, permita notificações na tela de bloqueio.</li>'+
+    '<li>Volte aqui e toque em <strong>“Enviar notificação de teste agora”</strong>. Se mesmo assim não aparecer, use os lembretes da agenda do celular — eles não dependem deste app aberto.</li>'+
+    '</ol></section>';
+  html+= rems.length?'<h2>Pendências e próximos avisos</h2><section class="card">'+rems.map(function(r){
       return '<div class="listrow"><span aria-hidden="true">'+esc(r.icon)+'</span><div style="flex:1">'+esc(r.text)+'</div>'+
       '<button class="btn small soft" data-action="goto" data-view="'+r.view+'" '+(r.sub?'data-sub="'+r.sub+'"':"")+'>Abrir</button></div>';
     }).join("")+'</section>'
-    :'<section class="card empty"><div class="big">Nenhum lembrete agora</div><p class="muted">Sessões de hoje e amanhã, cobranças pendentes, aniversários e pacientes sem próxima sessão aparecem aqui.</p></section>');
+    :'<section class="card empty"><div class="big">Nenhum lembrete agora</div><p class="muted">Sessões de hoje e amanhã, cobranças pendentes, aniversários e pacientes sem próxima sessão aparecem aqui.</p></section>';
+  return html;
 }
 function viewFinanceiro(){
   var month=financeMonth;
@@ -768,7 +809,7 @@ function viewConfig(){
 function viewPrivacidade(){
   return backBtn()+'<h1>Privacidade e sigilo</h1><section class="card">'+
     '<p><strong>Os dados ficam só neste celular</strong>, no armazenamento do navegador onde o app foi aberto. Nada é enviado para servidor nenhum por conta própria.</p>'+
-    '<p>As únicas saídas são as que você toca: mensagens de WhatsApp (só com o texto do modelo, <strong>nunca com nota clínica</strong>), o backup que você exporta e o backup no seu Google Drive, quando você conecta e autoriza.</p>'+
+    '<p>As únicas saídas são as que você toca: mensagens de WhatsApp (só com o texto do modelo, <strong>nunca com nota clínica</strong>), o arquivo de agenda (.ics) com nome, horário e link de vídeo das próximas sessões — também sem nota clínica —, o backup que você exporta e o backup no seu Google Drive, quando você conecta e autoriza.</p>'+
     '<p>Como psicóloga, você responde pelo sigilo e pela guarda dos registros (Código de Ética e LGPD). Cuidados práticos: PIN de abertura ativado, celular com senha, backup semanal guardado fora do aparelho e atenção ao compartilhar o arquivo de backup — ele contém tudo, inclusive notas clínicas.</p>'+
     '<p class="muted small">Se trocar de celular: exporte o backup aqui, baixe o app no aparelho novo, abra no Chrome, adicione à tela inicial e importe o backup.</p></section>';
 }
@@ -957,24 +998,181 @@ function maybeAutoDriveBackup(){
 }
 
 /* ---------- notificações ---------- */
-function notify(title,body){
-  if(!("Notification" in window)||Notification.permission!=="granted") return false;
-  try{ new Notification(title,{body:body}); return true; }catch(e){ return false; }
+/* No Android, `new Notification()` é recusado pelo Chrome: quem entrega é o
+   service worker (registration.showNotification). Por isso ele é o caminho
+   principal aqui, e o construtor é só reserva para navegadores de computador.
+   Sem servidor de push, isto só dispara com o app aberto ou recém-usado;
+   o caminho que avisa com o app fechado é a agenda do celular (.ics). */
+var notifFeedback="", notifFeedbackKind="info", swRegistrationState="checking";
+function notificationStateInfo(){
+  if(!("Notification" in window)) return {state:"unsupported",
+    title:"Este navegador não suporta notificações",
+    text:"Aqui dentro não há como avisar. Use os lembretes da agenda do celular, abaixo, que funcionam mesmo assim."};
+  if(Notification.permission==="granted") return {state:"granted",
+    title:"Notificações permitidas",
+    text:"O celular autorizou este app a avisar. Toque no teste abaixo para confirmar que o aviso aparece de verdade."};
+  if(Notification.permission==="denied") return {state:"denied",
+    title:"Notificações bloqueadas",
+    text:"O celular está impedindo os avisos deste app e não vai perguntar de novo sozinho. Libere nas configurações do Android (passo a passo no fim desta tela) e depois toque no teste."};
+  return {state:"default",
+    title:"Permissão ainda não pedida",
+    text:"Ninguém autorizou nem bloqueou ainda. Toque em “Pedir permissão de notificação” e aceite no aviso do celular."};
+}
+function isStandaloneApp(){
+  try{
+    return (window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||
+      window.navigator.standalone===true;
+  }catch(e){ return false; }
+}
+function isInsideAnotherApp(){
+  try{ return window.self!==window.top; }catch(e){ return true; }
+}
+function openingModeText(){
+  if(isStandaloneApp()) return "pelo ícone instalado (do jeito certo)";
+  if(isInsideAnotherApp()) return "dentro de outro app — para testar de verdade, abra pelo ícone instalado na tela inicial";
+  if(location.protocol==="file:") return "como arquivo aberto no navegador — instale pelo link e abra pelo ícone";
+  return "pelo navegador — depois de instalar, abra pelo ícone na tela inicial";
+}
+function swStateText(){
+  if(!("serviceWorker" in navigator)) return "não suportado neste navegador";
+  if(swRegistrationState==="ready") return "pronto";
+  if(swRegistrationState==="checking") return "verificando…";
+  if(isInsideAnotherApp()) return "não registrado aqui dentro — ele entra em ação no app instalado pelo link";
+  return "não registrado neste endereço — abra o app instalado pelo link (com o sw.js ao lado do index.html)";
+}
+function setNotifFeedback(msg,kind){
+  notifFeedback=msg; notifFeedbackKind=kind||"info";
+  var el=document.getElementById("notifFeedback");
+  if(el){ el.textContent=msg; el.className="feedback show "+notifFeedbackKind; }
+}
+function renderKeepScroll(){
+  var y=window.scrollY||0;
+  render();
+  window.scrollTo(0,y);
+}
+function registerServiceWorker(){
+  if(!("serviceWorker" in navigator)){ swRegistrationState="unsupported"; return Promise.resolve(null); }
+  /* Só no app aberto pelo link/instalado: dentro de outro app ou como arquivo
+     local não há sw.js ao lado para registrar, e tentar só gera erro. */
+  if(isInsideAnotherApp()||!/^https?:$/.test(location.protocol)){
+    swRegistrationState="unavailable";
+    return navigator.serviceWorker.getRegistration().then(function(reg){
+      if(reg) swRegistrationState="ready";
+      return reg||null;
+    }).catch(function(){ return null; });
+  }
+  return navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(reg){
+    swRegistrationState="ready";
+    if(reg&&reg.update) reg.update().catch(function(){});
+    return reg;
+  }).catch(function(){
+    /* Sem sw.js ao lado (arquivo único): segue sem, e a tela diz isso. */
+    return navigator.serviceWorker.getRegistration().then(function(reg){
+      swRegistrationState=reg?"ready":"unavailable";
+      return reg||null;
+    }).catch(function(){ swRegistrationState="unavailable"; return null; });
+  });
+}
+function refreshSwState(){
+  registerServiceWorker().then(function(){
+    if(view==="mais"&&sub==="lembretes") renderKeepScroll();
+  });
+}
+function sendNotification(title,body,tag){
+  if(!("Notification" in window))
+    return Promise.resolve({ok:false,error:"Este navegador não suporta notificações."});
+  if(Notification.permission!=="granted")
+    return Promise.resolve({ok:false,error:"A permissão de notificação não está concedida (estado atual: "+
+      (Notification.permission==="denied"?"bloqueada":"ainda não pedida")+")."});
+  var options={body:body,tag:tag||"atendimentos-luana",renotify:true};
+  var viaConstructor=function(swError){
+    try{
+      new Notification(title,options);
+      return {ok:true,via:"navegador"};
+    }catch(e){
+      return {ok:false,error:"O celular recusou a notificação"+
+        (swError?(" pelo service worker ("+swError+")"):"")+
+        " e também pelo navegador ("+((e&&e.message)||e)+"). "+
+        "Confira a lista de correção no fim desta tela — geralmente é permissão, bateria ou Não Perturbe."};
+    }
+  };
+  if(!("serviceWorker" in navigator)) return Promise.resolve(viaConstructor(""));
+  return registerServiceWorker().then(function(reg){
+    if(reg&&reg.showNotification){
+      return reg.showNotification(title,options).then(function(){
+        return {ok:true,via:"service worker"};
+      }).catch(function(e){
+        return viaConstructor((e&&e.message)||String(e));
+      });
+    }
+    return viaConstructor("service worker não registrado neste endereço");
+  }).catch(function(e){
+    return viaConstructor((e&&e.message)||String(e));
+  });
+}
+function notify(title,body,tag){ return sendNotification(title,body,tag); }
+function requestNotificationPermission(after){
+  if(!("Notification" in window)){
+    setNotifFeedback("Este navegador não suporta notificações. Use os lembretes da agenda do celular, abaixo — eles avisam mesmo assim.","err");
+    if(after) after(false);
+    return;
+  }
+  if(Notification.permission==="granted"){
+    setNotifFeedback("A permissão já está concedida. Agora toque em “Enviar notificação de teste agora” para confirmar que o aviso aparece.","ok");
+    if(after) after(true);
+    return;
+  }
+  if(Notification.permission==="denied"){
+    setNotifFeedback("As notificações estão bloqueadas e o celular não pergunta de novo sozinho. Libere em Configurações → Apps → Atendimentos Luana (ou Chrome) → Notificações → Permitir, volte aqui e toque no teste.","err");
+    if(after) after(false);
+    return;
+  }
+  setNotifFeedback("Pedindo permissão… aceite no aviso que o celular mostrar.","info");
+  var doneCalled=false;
+  var done=function(result){
+    if(doneCalled) return; doneCalled=true;
+    var granted=result==="granted";
+    renderKeepScroll();
+    setNotifFeedback(granted?
+      "Permissão concedida. Agora toque em “Enviar notificação de teste agora” para confirmar que o aviso aparece.":
+      "Permissão não concedida. Sem ela este app não avisa — mas os lembretes da agenda do celular, abaixo, funcionam do mesmo jeito.",
+      granted?"ok":"err");
+    if(after) after(granted);
+  };
+  try{
+    var p=Notification.requestPermission(done);
+    if(p&&typeof p.then==="function") p.then(done).catch(function(e){
+      setNotifFeedback("Não consegui pedir a permissão: "+((e&&e.message)||e)+". Tente abrir pelo ícone instalado.","err");
+      if(after) after(false);
+    });
+  }catch(e){
+    setNotifFeedback("Não consegui pedir a permissão: "+((e&&e.message)||e)+". Tente abrir pelo ícone instalado.","err");
+    if(after) after(false);
+  }
 }
 function testNotification(){
-  if(!("Notification" in window)){ toast("Este navegador não suporta notificações."); return; }
-  if(Notification.permission==="granted"){
-    notify("Atendimentos Luana","Funcionou! É assim que eu aviso das sessões próximas.");
-    toast("Notificação de teste enviada.");
-  } else if(Notification.permission==="denied"){
-    toast("Notificações bloqueadas no navegador. Libere nas configurações do site/app.");
-  } else {
-    Notification.requestPermission().then(function(p){
-      if(p==="granted"){ notify("Atendimentos Luana","Funcionou! É assim que eu aviso das sessões próximas."); }
-      else toast("Permissão não concedida. A central de lembretes continua aqui no app.");
-      render();
-    });
+  if(!("Notification" in window)){
+    setNotifFeedback("Este navegador não suporta notificações. Use os lembretes da agenda do celular, abaixo.","err");
+    return;
   }
+  if(Notification.permission==="denied"){
+    setNotifFeedback("Teste não enviado: as notificações estão bloqueadas. Libere em Configurações → Apps → Atendimentos Luana (ou Chrome) → Notificações → Permitir e tente de novo.","err");
+    return;
+  }
+  if(Notification.permission!=="granted"){
+    requestNotificationPermission(function(granted){ if(granted) testNotification(); });
+    return;
+  }
+  setNotifFeedback("Enviando a notificação de teste…","info");
+  sendNotification("Atendimentos Luana",
+    "Funcionou! É assim que eu aviso das sessões próximas, com o app aberto ou recém-usado.",
+    "teste-atendimentos-luana").then(function(res){
+    if(res.ok){
+      setNotifFeedback("Teste disparado pelo "+res.via+". Confira a cortina de notificações do celular: se não aparecer lá, siga a lista de correção no fim desta tela (bateria e Não Perturbe são os culpados mais comuns).","ok");
+    } else {
+      setNotifFeedback("Teste não disparou. "+res.error,"err");
+    }
+  });
 }
 function checkSessionNotifications(){
   if(!("Notification" in window)||Notification.permission!=="granted") return;
@@ -984,11 +1182,82 @@ function checkSessionNotifications(){
     var mins=(start-now)/60000;
     if(mins>0&&mins<=120&&!state.notified[s.id]){
       var p=patientById(s.patientId);
-      if(notify("Sessão às "+s.time,(p?p.name:"Paciente")+" — prepare o link e o ambiente.")){
-        state.notified[s.id]=new Date().toISOString(); save(false);
-      }
+      /* Marca antes de enviar para o intervalo de 1 minuto não duplicar;
+         se o envio falhar, desmarca para tentar de novo no próximo minuto. */
+      state.notified[s.id]=new Date().toISOString(); save(false);
+      sendNotification("Sessão às "+s.time,
+        (p?p.name:"Paciente")+" — prepare o link e o ambiente.",
+        "sessao-"+s.id).then(function(res){
+        if(!res.ok){ delete state.notified[s.id]; save(false); }
+      });
     }
   });
+}
+
+/* ---------- agenda do celular (.ics) ---------- */
+/* Caminho confiável: o Google Agenda/calendário do Android dispara os
+   alarmes mesmo com este app fechado. Só nome, "Atendimento online",
+   horário e link de vídeo — nota clínica nunca entra no arquivo. */
+function icsEscape(text){
+  return String(text==null?"":text)
+    .replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,")
+    .replace(/\r\n|\r|\n/g,"\\n");
+}
+function icsFold(line){
+  var out="", rest=line;
+  while(rest.length>73){ out+=rest.slice(0,73)+"\r\n "; rest=rest.slice(73); }
+  return out+rest;
+}
+function icsDateTimeUTC(d){
+  return d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())+"T"+
+    pad(d.getUTCHours())+pad(d.getUTCMinutes())+pad(d.getUTCSeconds())+"Z";
+}
+function buildIcs(sessions){
+  var stamp=icsDateTimeUTC(new Date());
+  var lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Atendimentos Luana//Lembretes//PT-BR",
+    "CALSCALE:GREGORIAN","METHOD:PUBLISH","X-WR-CALNAME:Atendimentos Luana"];
+  sessions.forEach(function(s){
+    var p=patientById(s.patientId); if(!p) return;
+    var parts=s.time.split(":"), d=parseKey(s.date);
+    var start=new Date(d.getFullYear(),d.getMonth(),d.getDate(),+parts[0]||0,+parts[1]||0);
+    var end=new Date(start.getTime()+((Number(s.duration)||50)*60000));
+    var link=p.video||state.settings.videoLink||"";
+    var summary="Atendimento online — "+p.name;
+    var description="Atendimento online"+(link?("\nLink da videochamada: "+link):"");
+    lines.push("BEGIN:VEVENT");
+    lines.push("UID:"+s.id+"@atendimentos-luana");
+    lines.push("DTSTAMP:"+stamp);
+    lines.push("DTSTART:"+icsDateTimeUTC(start));
+    lines.push("DTEND:"+icsDateTimeUTC(end));
+    lines.push("SUMMARY:"+icsEscape(summary));
+    lines.push("DESCRIPTION:"+icsEscape(description));
+    lines.push("LOCATION:"+icsEscape(link||"Atendimento online"));
+    lines.push("BEGIN:VALARM");
+    lines.push("ACTION:DISPLAY");
+    lines.push("DESCRIPTION:"+icsEscape("Amanhã: "+summary+" às "+s.time));
+    lines.push("TRIGGER:-P1D");
+    lines.push("END:VALARM");
+    lines.push("BEGIN:VALARM");
+    lines.push("ACTION:DISPLAY");
+    lines.push("DESCRIPTION:"+icsEscape("Em 2 horas: "+summary+" às "+s.time));
+    lines.push("TRIGGER:-PT2H");
+    lines.push("END:VALARM");
+    lines.push("END:VEVENT");
+  });
+  lines.push("END:VCALENDAR");
+  return lines.map(icsFold).join("\r\n")+"\r\n";
+}
+function downloadIcs(){
+  var sessions=upcomingSessions();
+  if(!sessions.length){
+    setNotifFeedback("Ainda não há sessão futura agendada para colocar na agenda. Cadastre uma paciente com dia e horário fixos e volte aqui.","err");
+    toast("Nenhuma sessão futura para exportar.");
+    return;
+  }
+  downloadBlob(new Blob([buildIcs(sessions)],{type:"text/calendar;charset=utf-8"}),
+    "lembretes-atendimentos-luana.ics");
+  setNotifFeedback("Arquivo de agenda gerado com "+sessions.length+" sessão(ões), alarmes de 1 dia e 2 horas antes. Agora abra o arquivo baixado e confirme a importação no Google Agenda.","ok");
+  toast("Agenda gerada. Abra o arquivo baixado para importar.");
 }
 
 /* ---------- primeira abertura e PIN ---------- */
@@ -1066,6 +1335,7 @@ document.addEventListener("click",function(ev){
     view=el.getAttribute("data-view"); sub=el.getAttribute("data-sub")||"";
     if(view!=="pacientes"){ editingPatientId=""; guidedFirst=false; }
     render();
+    if(view==="mais"&&sub==="lembretes") refreshSwState();
   }
   else if(action==="dismiss-install"){ state.settings.installDismissed=true; save(false); render(); }
   else if(action==="download-app"){ downloadApp(); }
@@ -1144,6 +1414,8 @@ document.addEventListener("click",function(ev){
     if(srEl){ state.settings.sheetReminders=srEl.value; save(); render(); toast("Lembretes da folha salvos."); }
   }
   else if(action==="test-notification"){ testNotification(); }
+  else if(action==="request-notification-permission"){ requestNotificationPermission(); }
+  else if(action==="download-ics"){ downloadIcs(); }
   else if(action==="set-pin"){
     var pin=document.getElementById("pinInput").value.trim();
     if(!/^\d{4,8}$/.test(pin)){ toast("O PIN precisa ter de 4 a 8 números."); return; }
@@ -1351,8 +1623,12 @@ document.addEventListener("submit",function(ev){
   if(state.settings.pinHash&&!isUnlocked()) showLock();
   else if(!state.settings.onboarded) showWelcome();
   else maybeAutoDriveBackup();
+  registerServiceWorker();
   checkSessionNotifications();
   setInterval(checkSessionNotifications,60000);
+  document.addEventListener("visibilitychange",function(){
+    if(!document.hidden){ refreshSwState(); checkSessionNotifications(); }
+  });
 })();
 </script>
 </body>
