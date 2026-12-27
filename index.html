@@ -137,6 +137,11 @@ summary{min-height:42px;display:flex;align-items:center;cursor:pointer;font-weig
 .fixlist{margin:.5rem 0;padding-left:1.35rem}
 .fixlist li{margin:.55rem 0}
 .diag{color:var(--muted);font-size:.88rem;margin:.35rem 0}
+.diagbox{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:.55rem .8rem;margin:.6rem 0}
+.diagrow{display:flex;gap:.7rem;justify-content:space-between;padding:.34rem 0;border-bottom:1px dashed var(--line);font-size:.9rem}
+.diagrow:last-child{border-bottom:none}
+.diagrow .k{color:var(--muted)} .diagrow .v{font-weight:650;text-align:right;word-break:break-word}
+.btn[disabled]{opacity:.55}
 .search{margin:.6rem 0}
 hr.sep{border:none;border-top:1px solid var(--line);margin:1.1rem 0}
 @media print{
@@ -150,7 +155,7 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:1.1rem 0}
   .sheet .remind{min-height:110px}
 }
 </style>
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1b4332"><link rel="icon" href="icon.svg" type="image/svg+xml"><script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script></head>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1b4332"><link rel="icon" href="icon.svg" type="image/svg+xml"></head>
 <body>
 <header class="topbar no-print">
   <div class="mark" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 78c-16-10-26-20-26-33 0-8 6-14 13-14 5 0 10 3 13 7 3-4 8-7 13-7 7 0 13 6 13 14 0 13-10 23-26 33z" fill="#f7f3ea"/></svg></div>
@@ -201,6 +206,7 @@ function fmtDate(k){ if(!k) return ""; var d=parseKey(k); return pad(d.getDate()
 function fmtDateShort(k){ if(!k) return ""; var d=parseKey(k); return pad(d.getDate())+"/"+pad(d.getMonth()+1); }
 function fmtDateLong(k){ var d=parseKey(k); return WEEKDAYS[d.getDay()]+", "+pad(d.getDate())+"/"+pad(d.getMonth()+1); }
 function money(v){ var n=Number(v)||0; return n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"}); }
+function feeLabel(v){ var n=Number(v)||0; return n>0?money(n):"valor a definir"; }
 function phoneDigits(p){ var d=String(p||"").replace(/\D/g,""); if(d.length===10||d.length===11) d="55"+d; return d; }
 function waLink(patient,text){ var d=phoneDigits(patient&&patient.whatsapp); if(!d) return "#"; return "https://wa.me/"+d+"?text="+encodeURIComponent(text); }
 function firstName(n){ return String(n||"").trim().split(/\s+/)[0]||""; }
@@ -214,6 +220,8 @@ function defaultState(){
       pinHash:"", onboarded:false, installDismissed:false,
       lastBackupAt:"", lastDataChangeAt:"", backupSnoozeUntil:"",
       driveClientId:"", driveConnected:false, driveFolderId:"", lastDriveBackupAt:"",
+      calendarConnected:false, lastCalendarSyncAt:"", calendarSyncError:"", googleNeedsReconnect:false,
+      googlePromptDismissed:false, calendarDeleteQueue:[],
       sheetReminders:""
     },
     patients:[], sessions:[],
@@ -232,13 +240,30 @@ function loadState(){
     s.templates = Object.assign(d.templates, s.templates||{});
     s.patients = s.patients||[]; s.sessions = s.sessions||[];
     s.checklist = s.checklist||{}; s.notified = s.notified||{};
+    if(!Array.isArray(s.settings.calendarDeleteQueue)) s.settings.calendarDeleteQueue=[];
     return s;
-  }catch(e){ return defaultState(); }
+  }catch(e){
+    try{
+      var rawBad=localStorage.getItem(LS_KEY);
+      if(rawBad) localStorage.setItem(LS_KEY+".corrompido",rawBad);
+    }catch(e2){}
+    return defaultState();
+  }
 }
+var storageError="", storageErrorWarned=false, suppressAutoSync=false;
 function save(touch){
   if(touch!==false) state.settings.lastDataChangeAt = new Date().toISOString();
-  try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
-  catch(e){ toast("Não consegui salvar neste aparelho. Faça um backup agora."); }
+  try{
+    localStorage.setItem(LS_KEY, JSON.stringify(state));
+    storageError="";
+  }catch(e){
+    storageError=(e&&e.name?e.name+": ":"")+((e&&e.message)||e);
+    if(!storageErrorWarned){
+      storageErrorWarned=true;
+      toast("Não consegui salvar neste aparelho (armazenamento cheio ou indisponível). Faça um backup agora em Ajustes.");
+    }
+  }
+  if(touch!==false&&!suppressAutoSync&&typeof scheduleCalendarSync==="function") scheduleCalendarSync();
 }
 function patientById(id){ return state.patients.find(function(p){return p.id===id;}); }
 function sessionById(id){ return state.sessions.find(function(s){return s.id===id;}); }
@@ -259,9 +284,9 @@ function ensureUpcoming(patient){
     if(existing.length){
       var last = existing[existing.length-1];
       start = addDays(parseKey(last.date), 7);
-      if(dateKey(start) < t) start = nextWeekdayDate(patient.weekday);
+      if(dateKey(start) < t) start = nextWeekdayDate(patient.weekday,patient.time);
     } else {
-      start = nextWeekdayDate(patient.weekday);
+      start = nextWeekdayDate(patient.weekday,patient.time);
     }
     var key = dateKey(start);
     if(state.sessions.some(function(s){return s.patientId===patient.id && s.date===key && s.time===patient.time && s.status!=="cancelada";})){
@@ -273,9 +298,15 @@ function ensureUpcoming(patient){
     }
   }
 }
-function nextWeekdayDate(weekday){
-  var d=new Date(); d=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+function nextWeekdayDate(weekday,time){
+  var now=new Date();
+  var d=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   var diff=(Number(weekday)-d.getDay()+7)%7;
+  if(diff===0&&time){
+    var parts=String(time).split(":");
+    var start=new Date(d.getFullYear(),d.getMonth(),d.getDate(),+parts[0]||0,+parts[1]||0);
+    if(start.getTime()<=now.getTime()) diff=7; /* horário de hoje já passou: começa semana que vem */
+  }
   return addDays(d,diff);
 }
 function makeSession(patient,date,time,type){
@@ -293,7 +324,7 @@ function fillTemplate(text, patient, session){
   var map = {
     nome: firstName(patient?patient.name:""),
     data: s.date?fmtDate(s.date):"", hora: s.time||"",
-    valor: money(s.fee!=null?s.fee:(patient?patient.fee:0)),
+    valor: feeLabel(s.fee!=null?s.fee:(patient?patient.fee:0)),
     vencimento: due,
     link: (patient&&patient.video)||state.settings.videoLink||"",
     pix: state.settings.pixKey||"(chave Pix a cadastrar em Ajustes)"
@@ -313,7 +344,7 @@ function messageQueue(){
         if(link) items.push({kind:"Enviar link da sessão", patient:p, session:s, text:fillTemplate(state.templates.link,p,s)});
       }
     });
-  state.sessions.filter(function(s){return s.status==="realizada" && !s.paid;}).sort(sortSessions).forEach(function(s){
+  state.sessions.filter(function(s){return s.status==="realizada" && !s.paid && Number(s.fee)>0;}).sort(sortSessions).forEach(function(s){
     var p=patientById(s.patientId); if(!p) return;
     items.push({kind:"Cobrança pendente", patient:p, session:s, text:fillTemplate(state.templates.cobranca,p,s)});
   });
@@ -335,7 +366,7 @@ function reminders(){
   });
   state.sessions.filter(function(s){return s.status==="realizada" && !s.paid;}).forEach(function(s){
     var p=patientById(s.patientId);
-    list.push({icon:"R$", text:"Pagamento pendente: "+(p?p.name:"paciente")+", sessão de "+fmtDate(s.date)+" ("+money(s.fee)+").", view:"mais", sub:"financeiro"});
+    list.push({icon:"R$", text:"Pagamento pendente: "+(p?p.name:"paciente")+", sessão de "+fmtDate(s.date)+" ("+feeLabel(s.fee)+").", view:"mais", sub:"financeiro"});
   });
   state.patients.filter(function(p){return p.status==="ativo";}).forEach(function(p){
     if(!upcomingSessions(p.id).length)
@@ -390,6 +421,7 @@ function render(){
 function greeting(){ var h=new Date().getHours(); return h<12?"Bom dia":h<18?"Boa tarde":"Boa noite"; }
 function backupDue(){
   if(!state.patients.length) return false;
+  if(state.settings.driveConnected) return false; /* automático/reconexão cobre */
   var s=state.settings;
   if(s.backupSnoozeUntil && new Date(s.backupSnoozeUntil)>new Date()) return false;
   var last = [s.lastBackupAt,s.lastDriveBackupAt].filter(Boolean).sort().pop()||"";
@@ -399,14 +431,31 @@ function backupDue(){
 }
 function installCard(){
   if(state.settings.installDismissed) return "";
+  if(typeof isStandaloneApp==="function"&&isStandaloneApp()) return "";
+  var published=/^https?:$/.test(location.protocol)&&!(typeof isInsideAnotherApp==="function"&&isInsideAnotherApp());
+  if(published){
+    return '<section class="card soft no-print"><div class="banner"><div class="grow">'+
+      '<h3>Deixar este app no seu celular</h3>'+
+      '<p class="small">No <strong>Chrome</strong> do Android, toque nos <strong>três pontinhos ⋮</strong> e em <strong>“Instalar aplicativo”</strong> (ou “Adicionar à tela inicial”). '+
+      'Depois abra sempre pelo ícone novo: é ele que recebe as atualizações sozinho, sem perder seus dados.</p>'+
+      '<div class="btnrow"><button class="btn ghost" data-action="dismiss-install">Já instalei / depois</button></div>'+
+      '</div></div></section>';
+  }
   return '<section class="card soft no-print"><div class="banner"><div class="grow">'+
     '<h3>Deixar este app no seu celular</h3>'+
-    '<p class="small">1. Toque em <strong>Baixar o app (arquivo)</strong> e salve o arquivo. 2. Abra o arquivo no <strong>Chrome</strong> do Android. '+
-    '3. Toque nos <strong>três pontinhos ⋮</strong> e em <strong>“Adicionar à tela inicial”</strong>. Pronto: ele vira um aplicativo seu, fora do Muse, e funciona offline depois de aberto.</p>'+
-    '<p class="small muted">Se você já cadastrou pacientes aqui, exporte um backup antes e importe no arquivo aberto no Chrome, para levar os dados junto.</p>'+
-    '<div class="btnrow"><button class="btn" data-action="download-app">Baixar o app (arquivo)</button>'+
+    '<p class="small">O caminho completo é pelo link publicado: abra o link do app no <strong>Chrome</strong> do Android, toque nos <strong>três pontinhos ⋮</strong> e em <strong>“Instalar aplicativo”</strong>. '+
+    'Instalado pelo link, ele atualiza sozinho e os lembretes automáticos funcionam.</p>'+
+    '<p class="small muted">Também dá para baixar o arquivo do app como reserva. Se já cadastrou pacientes aqui, exporte um backup antes e importe lá, para levar os dados junto.</p>'+
+    '<div class="btnrow"><button class="btn ghost" data-action="download-app">Baixar o app (arquivo reserva)</button>'+
     '<button class="btn ghost" data-action="dismiss-install">Já fiz / depois</button></div>'+
     '</div></div></section>';
+}
+function storageBanner(){
+  if(!storageError) return "";
+  return '<section class="card warn no-print"><h3>Não consegui salvar neste aparelho</h3>'+
+    '<p class="small">O armazenamento do navegador está cheio ou indisponível ('+esc(storageError)+'). '+
+    'Suas alterações recentes podem não ficar guardadas. Faça um backup agora em Ajustes e libere espaço no celular.</p>'+
+    '<div class="btnrow"><button class="btn" data-action="goto" data-view="mais" data-sub="config">Abrir Ajustes e fazer backup</button></div></section>';
 }
 function backupBanner(){
   if(!backupDue()) return "";
@@ -431,7 +480,7 @@ function sessionCard(s, showDate){
     (s.status==="realizada"?'<span class="chip pending">pagamento pendente</span>':"");
   var html='<article class="session '+cls+'"><div class="head"><div class="time">'+esc(s.time)+'</div><div class="grow" style="flex:1">'+
     '<div class="who">'+esc(p.name)+'</div><div class="meta">'+
-    (showDate?esc(fmtDateLong(s.date))+" · ":"")+esc(s.duration)+' min · '+money(s.fee)+(s.type==="avulsa"?" · avulsa":"")+
+    (showDate?esc(fmtDateLong(s.date))+" · ":"")+esc(s.duration)+' min · '+feeLabel(s.fee)+(s.type==="avulsa"?" · avulsa":"")+
     '</div><div style="margin-top:.3rem;display:flex;gap:.35rem;flex-wrap:wrap">'+statusChip+payChip+'</div></div></div>';
   html+='<div class="checks">'+
     '<label class="checkrow"><input type="checkbox" data-action="toggle-done" data-id="'+s.id+'" '+(s.status==="realizada"?"checked":"")+'> Realizada</label>'+
@@ -469,10 +518,10 @@ function viewHoje(){
   })[0] || upcomingSessions()[0];
   var queue=messageQueue(), rems=reminders();
   var html='<h1>'+greeting()+', Luana</h1><p class="muted">Seu dia de atendimentos, organizado com leveza.</p>';
-  html+=backupBanner()+installCard();
+  html+=storageBanner()+googleBanner()+backupBanner()+installCard();
   if(!state.patients.length){
     html+='<section class="card empty"><div class="big">Vamos começar pela primeira paciente?</div>'+
-      '<p class="muted">Você só precisa do nome, do WhatsApp e do dia/horário fixo. Eu gero as próximas 4 sessões automaticamente e deixo a mensagem de boas-vindas pronta.</p>'+
+      '<p class="muted">Você só precisa do nome — WhatsApp e dia/horário fixo completam quando quiser. Com o horário fixo, eu gero as próximas 4 sessões automaticamente e deixo a mensagem de boas-vindas pronta.</p>'+
       '<div class="btnrow"><button class="btn" data-action="new-patient-guided">Cadastrar primeira paciente</button></div></section>';
     return html;
   }
@@ -492,9 +541,11 @@ function viewHoje(){
   html+= queue.length? queue.map(function(q){
       return '<section class="card"><div class="listrow" style="border:none;padding:0"><div style="flex:1">'+
         '<strong>'+esc(q.kind)+'</strong><div class="small muted">'+esc(q.patient.name)+' · '+esc(fmtDate(q.session.date))+' às '+esc(q.session.time)+'</div></div>'+
-        '<span class="chip">'+money(q.session.fee)+'</span></div>'+
+        '<span class="chip">'+feeLabel(q.session.fee)+'</span></div>'+
         '<div class="msgbox" style="margin-top:.6rem">'+esc(q.text)+'</div>'+
-        '<div class="btnrow"><a class="btn wa" href="'+esc(waLink(q.patient,q.text))+'" target="_blank" rel="noopener">Abrir no WhatsApp</a>'+
+        '<div class="btnrow">'+(q.patient.whatsapp?
+          '<a class="btn wa" href="'+esc(waLink(q.patient,q.text))+'" target="_blank" rel="noopener">Abrir no WhatsApp</a>':
+          '<span class="chip pending">sem WhatsApp cadastrado</span>')+
         '<button class="btn ghost" data-action="copy-text" data-text="'+esc(q.text)+'">Copiar</button></div></section>';
     }).join("")
     : '<section class="card empty"><div class="big">Nenhuma mensagem pendente</div><p class="muted">Quando houver sessão hoje ou amanhã, ou pagamento pendente, as mensagens aparecem aqui prontinhas.</p></section>';
@@ -552,7 +603,7 @@ function patientCard(p){
   return '<article class="card"><div class="listrow" style="border:none;padding:0"><div style="flex:1">'+
     '<strong style="font-size:1.08rem">'+esc(p.name)+'</strong>'+
     '<div class="small muted">'+(p.weekday!==""&&p.weekday!=null?esc(WEEKDAYS[p.weekday])+" às "+esc(p.time):"sem horário fixo")+
-    ' · '+money(p.fee!==""&&p.fee!=null?p.fee:state.settings.defaultFee)+' / sessão</div>'+
+    ' · '+feeLabel(p.fee!==""&&p.fee!=null?p.fee:state.settings.defaultFee)+' / sessão</div>'+
     '<div class="small muted">'+(next?("Próxima: "+esc(fmtDateLong(next.date))+" às "+esc(next.time)):"Sem próxima sessão")+'</div></div>'+
     '<span class="chip '+(p.status==="ativo"?"paid":"pending")+'">'+esc(statusLabel)+'</span></div>'+
     '<div class="btnrow">'+
@@ -566,7 +617,7 @@ function patientsListHtml(){
   var list=state.patients.filter(function(p){return !q||p.name.toLowerCase().indexOf(q)>=0;})
     .sort(function(a,b){return a.name.localeCompare(b.name,"pt-BR");});
   if(!state.patients.length)
-    return '<section class="card empty"><div class="big">Nenhuma paciente ainda</div><p class="muted">Comece pela primeira: nome, WhatsApp e horário fixo bastam. O resto você completa quando quiser.</p><div class="btnrow"><button class="btn" data-action="new-patient-guided">Cadastrar primeira paciente</button></div></section>';
+    return '<section class="card empty"><div class="big">Nenhuma paciente ainda</div><p class="muted">Comece pela primeira: o nome basta para começar; WhatsApp e horário fixo você completa quando quiser.</p><div class="btnrow"><button class="btn" data-action="new-patient-guided">Cadastrar primeira paciente</button></div></section>';
   if(!list.length) return '<section class="card empty"><div class="big">Ninguém com esse nome</div><p class="muted">Confira a busca ou cadastre uma nova paciente.</p></section>';
   return list.map(patientCard).join("");
 }
@@ -581,14 +632,15 @@ function viewPatientForm(){
   var d=state.settings;
   var v=function(k,def){ return p&&p[k]!=null?p[k]:(def!=null?def:""); };
   var html='<h1>'+(p?"Editar paciente":guidedFirst?"Primeira paciente":"Nova paciente")+'</h1>'+
-    (guidedFirst&&!p?'<p class="muted">Só três coisas são obrigatórias: nome, WhatsApp e o dia/horário fixo. Ao salvar, eu gero as próximas 4 sessões e deixo a boas-vindas pronta.</p>':"")+
+    (guidedFirst&&!p?'<p class="muted">Só o nome é obrigatório. Com WhatsApp e dia/horário fixo, eu já gero as próximas 4 sessões e deixo a boas-vindas pronta — tudo o resto é opcional e pulável.</p>':"")+
     '<form id="patientForm" class="card">'+
     '<div class="field"><label>Nome completo *</label><input type="text" name="name" required value="'+esc(v("name"))+'" autocomplete="name"></div>'+
-    '<div class="field"><label>WhatsApp (com DDD) *</label><input type="tel" name="whatsapp" required value="'+esc(v("whatsapp"))+'" placeholder="(21) 99999-9999" autocomplete="tel"></div>'+
-    '<div class="grid2"><div class="field"><label>Dia fixo da semana *</label><select name="weekday" required>'+
-      WEEKDAYS.map(function(w,i){return '<option value="'+i+'"'+(String(v("weekday",1))===String(i)?" selected":"")+'>'+w+'</option>';}).join("")+
+    '<div class="field"><label>WhatsApp (com DDD) <span class="hint">(para as mensagens prontas)</span></label><input type="tel" name="whatsapp" value="'+esc(v("whatsapp"))+'" placeholder="(21) 99999-9999" autocomplete="tel"></div>'+
+    '<div class="grid2"><div class="field"><label>Dia fixo da semana</label><select name="weekday">'+
+      '<option value=""'+(String(v("weekday",""))===""?" selected":"")+'>Sem dia fixo</option>'+
+      WEEKDAYS.map(function(w,i){return '<option value="'+i+'"'+(String(v("weekday",""))===String(i)?" selected":"")+'>'+w+'</option>';}).join("")+
     '</select></div>'+
-    '<div class="field"><label>Horário fixo *</label><input type="time" name="time" required value="'+esc(v("time"))+'"></div></div>'+
+    '<div class="field"><label>Horário fixo <span class="hint">(gera as 4 sessões)</span></label><input type="time" name="time" value="'+esc(v("time"))+'"></div></div>'+
     '<details '+(p?"open":"")+'><summary>Mais detalhes (opcional)</summary>'+
     '<div class="grid2"><div class="field"><label>Valor da sessão (R$)</label><input type="number" name="fee" step="0.01" min="0" value="'+esc(v("fee",d.defaultFee))+'"></div>'+
     '<div class="field"><label>Duração (min)</label><input type="number" name="duration" min="10" step="5" value="'+esc(v("duration",d.defaultDuration))+'"></div></div>'+
@@ -603,7 +655,7 @@ function viewPatientForm(){
     '<div class="field"><label>Observações administrativas</label><textarea name="adminObs" placeholder="Ex.: paga no dia 5, prefere lembrete no dia anterior…">'+esc(v("adminObs"))+'</textarea></div>'+
     '<div class="field"><label>Notas clínicas gerais <span class="hint">(sigilosas — nunca vão para mensagens nem para a planilha)</span></label><textarea name="clinicalNotes">'+esc(v("clinicalNotes"))+'</textarea></div>'+
     '</details>'+
-    '<div class="btnrow"><button class="btn" type="submit">'+(p?"Salvar alterações":"Salvar e gerar as 4 sessões")+'</button>'+
+    '<div class="btnrow"><button class="btn" type="submit">'+(p?"Salvar alterações":"Salvar paciente")+'</button>'+
     '<button class="btn ghost" type="button" data-action="cancel-patient">Voltar</button></div>'+
     (p?'<hr class="sep"><button class="btn danger block" type="button" data-action="delete-patient" data-id="'+p.id+'">Excluir paciente e sessões</button>':"")+
     '</form>';
@@ -618,9 +670,9 @@ function sheetRows(){
     .map(function(p){
       var inMonth=patientSessions(p.id).filter(function(s){return s.date.slice(0,7)===month && s.status!=="cancelada";});
       var cells=inMonth.slice(0,4);
-      return {patient:p, cells:cells};
+      return {patient:p, cells:cells, extra:inMonth.slice(4)};
     });
-  while(rows.length<15) rows.push({patient:null,cells:[]});
+  while(rows.length<15) rows.push({patient:null,cells:[],extra:[]});
   return rows;
 }
 function viewPlanilha(){
@@ -642,7 +694,11 @@ function viewPlanilha(){
         var mark=s.status==="realizada"?"☑":s.status==="falta"?"✗":"☐";
         return '<td class="date">'+mark+' '+fmtDateShort(s.date)+(s.paid?" <strong>P</strong>":"")+'</td>';
       }).join("");
-      return '<tr><td>'+esc(r.patient?r.patient.name:"")+'</td>'+cells+'<td>'+esc(r.patient?(r.patient.adminObs||""):"")+'</td></tr>';
+      var extraText=(r.extra||[]).map(function(sx){
+        return (sx.status==="realizada"?"☑":sx.status==="falta"?"✗":"☐")+" "+fmtDateShort(sx.date)+(sx.paid?" P":"");
+      }).join(" · ");
+      var obs=[r.patient?(r.patient.adminObs||""):"",extraText?("Também: "+extraText):""].filter(Boolean).join(" — ");
+      return '<tr><td>'+esc(r.patient?r.patient.name:"")+'</td>'+cells+'<td>'+esc(obs)+'</td></tr>';
     }).join("")+
     '</tbody></table>'+
     '<div class="remind"><strong>Lembretes</strong>\n'+esc(state.settings.sheetReminders||"")+'</div>'+
@@ -654,7 +710,7 @@ function viewPlanilha(){
 }
 function viewMais(){
   var items=[
-    ["lembretes","Lembretes e notificações","Sessões, cobranças, aniversários e teste de notificação"],
+    ["lembretes","Lembretes e notificações","Agenda automática do Google, avisos e pendências"],
     ["financeiro","Financeiro","Recebido no mês, pendências e pacote de 4"],
     ["modelos","Modelos de mensagem","Textos editáveis, consentimento, política e recibo"],
     ["config","Configurações e backup","Padrões, PIN, Google Drive, exportar e importar"],
@@ -669,38 +725,26 @@ function viewLembretes(){
   var rems=reminders();
   var info=notificationStateInfo();
   var upcoming=upcomingSessions();
-  var html=backBtn()+'<h1>Lembretes</h1>'+
-    '<section class="card"><h3>Notificação deste app</h3>'+
+  var html=backBtn()+'<h1>Lembretes</h1>'+googleAgendaCardHtml()+
+    '<section class="card"><h3>Aviso deste app no celular</h3>'+
     '<div class="notif-status '+info.state+'" role="status"><span class="dot" aria-hidden="true"></span><div>'+
     '<strong>'+esc(info.title)+'</strong><div class="small">'+esc(info.text)+'</div></div></div>'+
-    '<p class="diag">Como o app está aberto agora: <strong>'+esc(openingModeText())+'</strong></p>'+
-    '<p class="diag">Service worker (quem entrega a notificação no Android): <strong>'+esc(swStateText())+'</strong></p>'+
+    notificationDiagHtml()+
+    '<div class="btnrow"><button class="btn" data-action="test-notification">Enviar notificação de teste agora</button></div>'+
     '<div class="btnrow"><button class="btn ghost" data-action="request-notification-permission">Pedir permissão de notificação</button>'+
-    '<button class="btn" data-action="test-notification">Enviar notificação de teste agora</button></div>'+
+    '<button class="btn soft" data-action="refresh-diagnostic">Atualizar diagnóstico</button></div>'+
+    (needsControllerReload()?'<div class="btnrow"><button class="btn ghost" data-action="reload-app">Recarregar o app para ativar (não perde dados)</button></div>':"")+
     '<div id="notifFeedback" class="feedback '+(notifFeedback?"show "+notifFeedbackKind:"")+'" role="status" aria-live="polite">'+esc(notifFeedback)+'</div>'+
-    '<p class="small muted" style="margin-top:.8rem"><strong>Sendo honesta com você:</strong> sem um servidor de push, o navegador só entrega a notificação deste app com ele aberto ou recém-usado. '+
-    'Com o app fechado por horas, o Android pode não disparar o aviso — eu não vou prometer o que não cumpro. '+
-    'Para aviso que chega mesmo com o app fechado, use a agenda do celular, logo abaixo.</p></section>'+
-    '<section class="card"><h3>Lembretes na agenda do celular <span class="chip paid">caminho confiável</span></h3>'+
-    '<p class="small">Gero um arquivo de agenda (.ics) com '+(upcoming.length?("as <strong>"+upcoming.length+" próximas sessões</strong> já agendadas"):"as próximas sessões agendadas")+
-    ', cada uma com dois alarmes: <strong>1 dia antes</strong> e <strong>2 horas antes</strong>. Importado no Google Agenda (ou no calendário do Android), o próprio celular avisa — mesmo com este app fechado.</p>'+
-    '<p class="small muted">No evento vai só o nome da paciente, “Atendimento online”, o horário e o link de vídeo, se houver. Nota clínica nunca entra.</p>'+
-    '<div class="btnrow"><button class="btn" data-action="download-ics"'+(upcoming.length?"":" disabled")+'>Adicionar lembretes à agenda do celular</button></div>'+
-    (upcoming.length?
-      '<ol class="fixlist small"><li>Toque no botão e baixe o arquivo <strong>lembretes-atendimentos-luana.ics</strong>.</li>'+
-      '<li>Abra o arquivo baixado (na notificação de download ou na pasta Downloads).</li>'+
-      '<li>Escolha <strong>Google Agenda</strong> / calendário do Android e confirme a importação.</li>'+
-      '<li>Confira se os alarmes de 1 dia e 2 horas estão ativos no Google Agenda.</li></ol>'+
-      '<p class="small muted">O arquivo é uma foto das sessões de agora. Daqui a algumas semanas, quando novas sessões forem geradas, toque no botão de novo para atualizar a agenda.</p>'
-      :'<p class="small muted">Ainda não há sessão futura agendada para exportar. Cadastre uma paciente com dia e horário fixos e volte aqui.</p>')+
-    '</section>'+
-    '<section class="card"><h3>Se a notificação não chegar, confira isto</h3>'+
+    '<p class="small muted" style="margin-top:.8rem"><strong>Sendo honesta com você:</strong> este aviso só dispara com o app aberto ou recém-usado. '+
+    'Quem avisa com o app fechado é a sua agenda do Google, conectada uma única vez no cartão acima — depois disso é automático, sem importar arquivo.</p></section>'+
+    icsCardHtml(upcoming)+
+    '<section class="card"><h3>Se o aviso de teste não chegar, confira isto</h3>'+
     '<ol class="fixlist">'+
-    '<li><strong>Abra pelo ícone instalado</strong> na tela inicial — não por uma aba do Chrome nem de dentro de outro app.</li>'+
-    '<li><strong>Permita as notificações:</strong> no Android, <em>Configurações → Apps → Atendimentos Luana</em> (ou <em>Chrome</em>, se abrir por ele) <em>→ Notificações → Permitir</em>. No Chrome, também vale conferir em <em>Controles do site → Permissões → Notificações</em>.</li>'+
+    '<li><strong>Abra pelo ícone instalado</strong> na tela inicial — não por uma aba do Chrome nem de dentro de outro app. No diagnóstico acima, “Instalado” precisa estar <strong>sim</strong>.</li>'+
+    '<li><strong>Permita as notificações do aplicativo:</strong> no Android, <em>Configurações → Apps → Atendimentos Luana</em> (ou <em>Chrome</em>, se abrir por ele) <em>→ Notificações → Permitir</em>. Dentro dessa tela, abra também as <strong>categorias/canais</strong> (ex.: “Sites”) e deixe permitido, com som — canal silenciado faz o teste “sumir” mesmo com a permissão concedida.</li>'+
     '<li><strong>Tire da economia de bateria:</strong> <em>Configurações → Apps → Atendimentos Luana/Chrome → Bateria → Sem restrições</em> (ou “Não otimizar”). Em alguns aparelhos, também libere “atividade em segundo plano” e tire o app dos “aplicativos em suspensão”.</li>'+
     '<li><strong>Confira o Não Perturbe</strong> (e modo foco/silencioso): se estiver ligado, o aviso pode chegar sem som ou ficar escondido. Se quiser ver na tela bloqueada, permita notificações na tela de bloqueio.</li>'+
-    '<li>Volte aqui e toque em <strong>“Enviar notificação de teste agora”</strong>. Se mesmo assim não aparecer, use os lembretes da agenda do celular — eles não dependem deste app aberto.</li>'+
+    '<li>Volte aqui e toque em <strong>“Enviar notificação de teste agora”</strong> de novo. O resultado e o erro exato, se houver, aparecem na tela e no diagnóstico — nada de sucesso fingido.</li>'+
     '</ol></section>';
   html+= rems.length?'<h2>Pendências e próximos avisos</h2><section class="card">'+rems.map(function(r){
       return '<div class="listrow"><span aria-hidden="true">'+esc(r.icon)+'</span><div style="flex:1">'+esc(r.text)+'</div>'+
@@ -708,6 +752,22 @@ function viewLembretes(){
     }).join("")+'</section>'
     :'<section class="card empty"><div class="big">Nenhum lembrete agora</div><p class="muted">Sessões de hoje e amanhã, cobranças pendentes, aniversários e pacientes sem próxima sessão aparecem aqui.</p></section>';
   return html;
+}
+function icsCardHtml(upcoming){
+  return '<section class="card"><h3>Alternativa sem conectar: arquivo de agenda</h3>'+
+    '<p class="small">Só para quem não quiser conectar o Google. Gero um arquivo (.ics) com '+
+    (upcoming.length?("as <strong>"+upcoming.length+" próximas sessões</strong> já agendadas"):"as próximas sessões agendadas")+
+    ', cada uma com alarmes de <strong>1 dia antes</strong> e <strong>2 horas antes</strong>, para importar uma vez no Google Agenda.</p>'+
+    '<p class="small muted">No evento vai só o nome da paciente, “Atendimento online”, o horário e o link de vídeo, se houver. Nota clínica nunca entra. '+
+    'Com o Google conectado no cartão acima, você não precisa deste arquivo nunca mais.</p>'+
+    '<div class="btnrow"><button class="btn ghost" data-action="download-ics">Adicionar lembretes à agenda do celular</button></div>'+
+    '<div id="icsFeedback" class="feedback '+(icsFeedback?"show "+icsFeedbackKind:"")+'" role="status" aria-live="polite">'+esc(icsFeedback)+'</div>'+
+    (upcoming.length?
+      '<ol class="fixlist small"><li>Toque no botão e baixe o arquivo <strong>lembretes-atendimentos-luana.ics</strong>.</li>'+
+      '<li>Abra o arquivo baixado (na notificação de download ou na pasta Downloads).</li>'+
+      '<li>Escolha <strong>Google Agenda</strong> / calendário do Android e confirme a importação.</li></ol>'
+      :'<p class="small"><strong>Ainda não há sessão futura agendada.</strong> Cadastre uma paciente com dia e horário fixos (aba Pacientes) e volte aqui: o botão passa a gerar o arquivo com as sessões e os alarmes.</p>')+
+    '</section>';
 }
 function viewFinanceiro(){
   var month=financeMonth;
@@ -724,7 +784,7 @@ function viewFinanceiro(){
   html+='<h2>Pendências</h2>'+(pendingList.length?pendingList.map(function(s){
       var p=patientById(s.patientId);
       return '<section class="card"><div class="listrow" style="border:none;padding:0"><div style="flex:1"><strong>'+esc(p?p.name:"")+'</strong>'+
-      '<div class="small muted">Sessão de '+fmtDate(s.date)+' · '+money(s.fee)+'</div></div></div>'+
+      '<div class="small muted">Sessão de '+fmtDate(s.date)+' · '+feeLabel(s.fee)+'</div></div></div>'+
       '<div class="btnrow"><label class="checkrow" style="flex:1"><input type="checkbox" data-action="toggle-paid" data-id="'+s.id+'"> Marcar pago</label>'+
       (p&&p.whatsapp?'<a class="btn small wa" href="'+esc(waLink(p,fillTemplate(state.templates.cobranca,p,s)))+'" target="_blank" rel="noopener">Cobrar no WhatsApp</a>':"")+
       '</div></section>';
@@ -734,7 +794,7 @@ function viewFinanceiro(){
     (state.patients.filter(function(p){return p.status==="ativo";}).length?
       state.patients.filter(function(p){return p.status==="ativo";}).map(function(p){
         var fee=(p.fee!==""&&p.fee!=null)?Number(p.fee):(Number(state.settings.defaultFee)||0);
-        return '<div class="listrow"><div style="flex:1">'+esc(p.name)+'<div class="small muted">4 × '+money(fee)+'</div></div><strong>'+money(fee*4)+'</strong></div>';
+        return '<div class="listrow"><div style="flex:1">'+esc(p.name)+'<div class="small muted">'+(fee>0?('4 × '+money(fee)):'valor a definir')+'</div></div><strong>'+(fee>0?money(fee*4):'—')+'</strong></div>';
       }).join("")
       :'<p class="muted">Cadastre uma paciente para ver o valor do pacote dela aqui.</p>')+'</section>';
   return html;
@@ -755,28 +815,120 @@ function viewModelos(){
     '<button class="btn block" type="submit">Salvar modelos</button></form>';
   return html;
 }
+function fmtWhen(iso){ return iso?new Date(iso).toLocaleString("pt-BR"):"nunca"; }
+function estadoCardHtml(){
+  var st=state.settings;
+  var future=upcomingSessions().length;
+  var queue=messageQueue().length;
+  var perm=("Notification" in window)?Notification.permission:"não suportado";
+  var rows="";
+  rows+=diagRow("Agenda do Google (lembretes automáticos)",
+    st.calendarConnected?(googleNeedsReconnectNow()?"conectada — toque para reconectar":"conectada, sincroniza sozinha"):"não conectada");
+  rows+=diagRow("Última sincronização da agenda",fmtWhen(st.lastCalendarSyncAt));
+  if(st.calendarSyncError) rows+=diagRow("Último erro da agenda",st.calendarSyncError);
+  rows+=diagRow("Backup no Google Drive",
+    st.driveConnected?(googleNeedsReconnectNow()?"conectado — toque para reconectar":"conectado, envia sozinho quando vence"):"não conectado");
+  rows+=diagRow("Último backup",fmtWhen([st.lastBackupAt,st.lastDriveBackupAt].filter(Boolean).sort().pop()||""));
+  rows+=diagRow("Sessões futuras já geradas",String(future)+" (renovam sozinhas, sempre 4 por paciente)");
+  rows+=diagRow("Mensagens prontas agora",String(queue)+" (um toque para enviar no WhatsApp)");
+  rows+=diagRow("Planilha do mês","preenchida sozinha a partir das sessões");
+  rows+=diagRow("Financeiro","recalcula sozinho a cada marcação");
+  rows+=diagRow("Aviso deste app",perm==="granted"?"permitido":perm==="denied"?"bloqueado nas configurações do Android":"permissão ainda não pedida");
+  rows+=diagRow("Dados salvos neste aparelho",storageError?("problema: "+storageError):"sim, automaticamente a cada alteração");
+  return '<section class="card"><h3>O que está automático</h3><div class="diagbox">'+rows+'</div>'+
+    '<p class="small muted">Você só cadastra a paciente uma vez, marca realizada/pago com um toque e envia a mensagem pronta. '+
+    'Agenda, lembretes, planilha, financeiro e backup o app faz sozinho ao abrir e a cada alteração.'+
+    (st.calendarConnected&&st.driveConnected?"":" Falta só conectar o Google uma única vez, no cartão abaixo.")+'</p>'+
+    ((googleNeedsReconnectNow()||(!st.calendarConnected&&st.driveClientId))?
+      '<div class="btnrow"><button class="btn" data-action="connect-google">Conectar Google (uma vez)</button></div>':"")+
+    '</section>';
+}
+function googleAgendaCardHtml(){
+  var st=state.settings;
+  if(st.calendarConnected){
+    var pending=hasPendingCalendarSync();
+    return '<section class="card"><h3>Lembretes automáticos na sua agenda <span class="chip paid">automático</span></h3>'+
+      '<p class="small">Suas sessões vão sozinhas para o Google Agenda, com alarmes de <strong>1 dia antes</strong> e <strong>2 horas antes</strong>. '+
+      'Cadastrou, remarcou ou cancelou aqui, a agenda acompanha — sem importar arquivo, nunca.</p>'+
+      '<div class="diagbox">'+diagRow("Google Agenda",googleNeedsReconnectNow()?"conectado — precisa reconectar":"conectado")+
+      diagRow("Última sincronização",fmtWhen(st.lastCalendarSyncAt))+
+      diagRow("Pendências",pending?"há alterações aguardando sincronizar":"nenhuma")+
+      (st.calendarSyncError?diagRow("Último erro",st.calendarSyncError):"")+'</div>'+
+      '<p class="small muted">No evento vai só o nome da paciente, “Atendimento online”, o horário e o link de vídeo. Nota clínica nunca entra.</p>'+
+      '<div class="btnrow">'+(googleNeedsReconnectNow()?
+        '<button class="btn" data-action="connect-google">Reconectar Google (um toque)</button>':
+        '<button class="btn ghost" data-action="sync-calendar-now">Sincronizar agora</button>')+'</div></section>';
+  }
+  if(st.driveClientId){
+    return '<section class="card"><h3>Lembretes automáticos na sua agenda</h3>'+
+      '<p class="small">Conecte o Google <strong>uma única vez</strong> e suas sessões passam a ir sozinhas para o Google Agenda, '+
+      'com alarmes de <strong>1 dia antes</strong> e <strong>2 horas antes</strong> — mesmo com este app fechado, sem importar arquivo nenhum, nunca.</p>'+
+      '<p class="small muted">A mesma conexão cuida do backup automático no seu Drive. No evento vai só nome, “Atendimento online”, horário e link de vídeo. Nota clínica nunca entra.</p>'+
+      '<div class="btnrow"><button class="btn" data-action="connect-google">Conectar Google (uma vez)</button></div></section>';
+  }
+  return '<section class="card"><h3>Lembretes automáticos na sua agenda</h3>'+
+    '<p class="small">Quando o Google estiver conectado, suas sessões vão sozinhas para o Google Agenda, com alarmes de <strong>1 dia</strong> e <strong>2 horas</strong> antes, sem importar arquivo.</p>'+
+    '<p class="small muted">Falta uma configuração única do Paulo em Ajustes (área avançada). Depois disso, para você é um toque só — e nunca mais. '+
+    'Enquanto isso, o arquivo de agenda alternativo continua disponível mais abaixo.</p>'+
+    '<div class="btnrow"><button class="btn ghost" data-action="goto" data-view="mais" data-sub="config">Abrir Ajustes</button></div></section>';
+}
+function googleBanner(){
+  var st=state.settings;
+  if(!state.patients.length) return "";
+  if(googleNeedsReconnectNow()&&(hasPendingCalendarSync()||backupDueRaw())){
+    return '<section class="card warn no-print"><div class="banner"><div class="grow">'+
+      '<h3>Um toque para voltar ao automático</h3>'+
+      '<p class="small">A autorização do Google venceu. Toque uma vez para reconectar: a agenda sincroniza e o backup pendente vai sozinho, sem perder nada.</p>'+
+      '<div class="btnrow"><button class="btn" data-action="connect-google">Reconectar Google</button></div>'+
+      '</div></div></section>';
+  }
+  if(!st.calendarConnected&&st.driveClientId&&!st.googlePromptDismissed){
+    return '<section class="card soft no-print"><div class="banner"><div class="grow">'+
+      '<h3>Lembretes automáticos, sem importar nada</h3>'+
+      '<p class="small">Conecte o Google uma única vez: suas sessões vão sozinhas para a agenda do celular, com alarmes de 1 dia e 2 horas antes, e o backup passa a ir sozinho para o seu Drive.</p>'+
+      '<div class="btnrow"><button class="btn" data-action="connect-google">Conectar Google (uma vez)</button>'+
+      '<button class="btn ghost" data-action="dismiss-google-prompt">Depois</button></div>'+
+      '</div></div></section>';
+  }
+  return "";
+}
+function backupDueRaw(){
+  if(!state.patients.length) return false;
+  var st=state.settings;
+  var last=[st.lastBackupAt,st.lastDriveBackupAt].filter(Boolean).sort().pop()||"";
+  if(!last) return true;
+  if(st.lastDataChangeAt&&st.lastDataChangeAt<=last) return false;
+  return (Date.now()-new Date(last).getTime())>7*86400000;
+}
 function driveSection(){
   var s=state.settings;
-  var last=s.lastDriveBackupAt?new Date(s.lastDriveBackupAt).toLocaleString("pt-BR"):"nunca";
-  return '<section class="card"><h3>Backup no seu Google Drive</h3>'+
-    '<p class="small">Conectando o seu Drive, o backup vai direto para uma pasta do app na sua conta — só arquivos criados por este app ficam acessíveis a ele (permissão <em>drive.file</em>). '+
-    'O backup é completo e inclui suas notas clínicas: ele só sai do celular quando você autoriza aqui. Guarde-o como guardaria um prontuário.</p>'+
-    (s.driveConnected?'<p class="small"><span class="chip paid">Drive conectado</span> Último envio: '+esc(last)+'.</p>'
-      :'<p class="small"><span class="chip pending">Drive não conectado</span> Último envio: '+esc(last)+'.</p>')+
+  return '<section class="card"><h3>Google: agenda automática e backup</h3>'+
+    '<p class="small">Uma conexão só, feita uma única vez: as sessões sincronizam sozinhas com o seu Google Agenda (alarmes de 1 dia e 2 horas) '+
+    'e o backup vai sozinho para uma pasta do app no seu Drive quando vence. O backup é completo e inclui suas notas clínicas — guarde-o como guardaria um prontuário. '+
+    'Na agenda vai só nome, “Atendimento online”, horário e link de vídeo; nota clínica nunca entra em evento.</p>'+
+    '<p class="small">'+(s.calendarConnected?'<span class="chip paid">Agenda conectada</span>':'<span class="chip pending">Agenda não conectada</span>')+' '+
+    (s.driveConnected?'<span class="chip paid">Drive conectado</span>':'<span class="chip pending">Drive não conectado</span>')+'</p>'+
+    '<p class="small muted">Última sincronização da agenda: '+esc(fmtWhen(s.lastCalendarSyncAt))+' · Último backup no Drive: '+esc(fmtWhen(s.lastDriveBackupAt))+'.</p>'+
+    '<div class="btnrow"><button class="btn" data-action="connect-google">'+
+    ((s.calendarConnected||s.driveConnected)?"Reconectar Google (um toque)":"Conectar Google (uma vez)")+'</button></div>'+
+    '<div class="btnrow"><button class="btn ghost" data-action="sync-calendar-now">Sincronizar agenda agora</button>'+
+    '<button class="btn ghost" data-action="drive-backup-now">Enviar backup agora</button></div>'+
+    '<p class="small muted">Esses dois botões são só reserva: no dia a dia, tudo acontece sozinho ao abrir o app e a cada alteração. '+
+    'Se a autorização do Google vencer, o app tenta reconectar sozinho e, se não der, pede um toque seu — sem perder nada.</p>'+
+    '<details><summary>Área avançada (para o Paulo)</summary>'+
     '<div class="field"><label>Client ID do Google <span class="hint">(configuração única)</span></label>'+
     '<input type="text" id="driveClientId" value="'+esc(s.driveClientId)+'" placeholder="000000000000-xxxx.apps.googleusercontent.com">'+
-    '<p class="small muted">Sem esse código o Google não autoriza a conexão. Para gerar: no Google Cloud Console, crie um projeto, ative a <strong>Google Drive API</strong>, '+
-    'vá em <strong>APIs e serviços → Credenciais → Criar credenciais → ID do cliente OAuth → Aplicativo da Web</strong> e cadastre como origem autorizada o endereço onde este app abre. '+
-    'A conexão direta funciona com o app aberto por um endereço <strong>https</strong>; aberto como arquivo local, o Google pode bloquear — nesse caso, use o backup por arquivo abaixo, que sempre funciona.</p></div>'+
-    '<div class="btnrow"><button class="btn ghost" data-action="save-drive-client">Salvar Client ID</button>'+
-    '<button class="btn" data-action="connect-drive">'+(s.driveConnected?"Reconectar Google Drive":"Conectar Google Drive")+'</button></div>'+
-    '<div class="btnrow"><button class="btn" data-action="drive-backup-now">Enviar backup para o Drive agora</button></div>'+
-    '<p class="small muted">Se passarem 7 dias do último backup e você abrir o app conectada, eu tento enviar automaticamente e aviso discretamente. Se a autorização expirar, peço reconexão com um toque, sem perder nada.</p></section>';
+    '<p class="small muted">Sem esse código o Google não autoriza a conexão. No Google Cloud Console: crie um projeto, ative a <strong>Google Drive API</strong> e a <strong>Google Calendar API</strong>, '+
+    'vá em <strong>APIs e serviços → Credenciais → Criar credenciais → ID do cliente OAuth → Aplicativo da Web</strong> e cadastre como origem JavaScript autorizada o endereço onde este app abre (ex.: https://pauloaraujot.github.io). '+
+    'Escopos pedidos na conexão: <em>drive.file</em> (só arquivos criados pelo app) e <em>calendar.events</em> (eventos da agenda). '+
+    'A conexão funciona com o app aberto por endereço <strong>https</strong>; como arquivo local, o Google pode bloquear.</p></div>'+
+    '<div class="btnrow"><button class="btn ghost" data-action="save-drive-client">Salvar Client ID</button></div>'+
+    '</details></section>';
 }
 function viewConfig(){
   var s=state.settings;
   var lastBackup=[s.lastBackupAt,s.lastDriveBackupAt].filter(Boolean).sort().pop();
-  return backBtn()+'<h1>Configurações</h1>'+
+  return backBtn()+'<h1>Configurações</h1>'+estadoCardHtml()+
     '<form id="settingsForm" class="card"><h3>Padrões dos atendimentos</h3>'+
     '<div class="grid2"><div class="field"><label>Valor padrão da sessão (R$)</label><input type="number" name="defaultFee" step="0.01" min="0" value="'+esc(s.defaultFee)+'"></div>'+
     '<div class="field"><label>Duração padrão (min)</label><input type="number" name="defaultDuration" min="10" step="5" value="'+esc(s.defaultDuration)+'"></div></div>'+
@@ -800,7 +952,7 @@ function viewConfig(){
     '<label class="btn ghost" style="flex:1">Importar backup<input type="file" id="importFile" accept="application/json,.json" hidden></label></div>'+
     '<p class="small muted">Importar substitui os dados atuais pelos do arquivo. Faça um backup antes, por segurança.</p></section>'+
     '<section class="card"><h3>Levar o app para outro aparelho</h3>'+
-    '<p class="small muted">Baixe o arquivo do app, abra no Chrome do Android e adicione à tela inicial (três pontinhos ⋮ → “Adicionar à tela inicial”). Depois importe seu backup lá.</p>'+
+    '<p class="small muted">No aparelho novo, abra o link publicado no Chrome do Android e instale (três pontinhos ⋮ → “Instalar aplicativo”). Depois importe seu backup lá. O arquivo abaixo é só reserva.</p>'+
     '<div class="btnrow"><button class="btn ghost" data-action="download-app">Baixar o app (arquivo HTML)</button></div></section>'+
     '<section class="card"><h3>Apagar tudo deste aparelho</h3>'+
     '<p class="small muted">Remove pacientes, sessões, notas e configurações deste celular. Não apaga backups já guardados no Drive ou em arquivo.</p>'+
@@ -809,9 +961,9 @@ function viewConfig(){
 function viewPrivacidade(){
   return backBtn()+'<h1>Privacidade e sigilo</h1><section class="card">'+
     '<p><strong>Os dados ficam só neste celular</strong>, no armazenamento do navegador onde o app foi aberto. Nada é enviado para servidor nenhum por conta própria.</p>'+
-    '<p>As únicas saídas são as que você toca: mensagens de WhatsApp (só com o texto do modelo, <strong>nunca com nota clínica</strong>), o arquivo de agenda (.ics) com nome, horário e link de vídeo das próximas sessões — também sem nota clínica —, o backup que você exporta e o backup no seu Google Drive, quando você conecta e autoriza.</p>'+
+    '<p>As únicas saídas são as que você toca: mensagens de WhatsApp (só com o texto do modelo, <strong>nunca com nota clínica</strong>), os eventos que sincronizam sozinhos com o seu Google Agenda depois que você conecta uma vez (só nome, “Atendimento online”, horário e link de vídeo — sem nota clínica), o arquivo de agenda (.ics) alternativo com os mesmos dados, o backup que você exporta e o backup automático no seu Google Drive.</p>'+
     '<p>Como psicóloga, você responde pelo sigilo e pela guarda dos registros (Código de Ética e LGPD). Cuidados práticos: PIN de abertura ativado, celular com senha, backup semanal guardado fora do aparelho e atenção ao compartilhar o arquivo de backup — ele contém tudo, inclusive notas clínicas.</p>'+
-    '<p class="muted small">Se trocar de celular: exporte o backup aqui, baixe o app no aparelho novo, abra no Chrome, adicione à tela inicial e importe o backup.</p></section>';
+    '<p class="muted small">Se trocar de celular: confira o backup no Drive (ou exporte um arquivo), abra o link do app no Chrome do aparelho novo, instale pelo menu e importe o backup.</p></section>';
 }
 </script>
 <script>
@@ -891,7 +1043,8 @@ function downloadCsv(){
       var s=r.cells[i]; if(!s) return "";
       return fmtDate(s.date)+(s.status==="realizada"?" (realizada)":s.status==="falta"?" (falta)":"")+(s.paid?" (pago)":"");
     });
-    lines.push([r.patient?r.patient.name:""].concat(cells).concat([r.patient?(r.patient.adminObs||""):""]));
+    var extraCsv=(r.extra||[]).map(function(sx){return fmtDate(sx.date)+(sx.status==="realizada"?" (realizada)":sx.status==="falta"?" (falta)":"")+(sx.paid?" (pago)":"");}).join(" · ");
+    lines.push([r.patient?r.patient.name:""].concat(cells).concat([[r.patient?(r.patient.adminObs||""):"",extraCsv?("Também: "+extraCsv):""].filter(Boolean).join(" — ")]));
   });
   lines.push([]); lines.push(["Lembretes",state.settings.sheetReminders||""]);
   var csv="\ufeff"+lines.map(function(l){
@@ -902,7 +1055,12 @@ function downloadCsv(){
 }
 
 /* ---------- Google Drive (OAuth drive.file, upload direto) ---------- */
-var driveToken="", driveTokenClient=null;
+var driveToken="", driveTokenClient=null, driveTokenExpiresAt=0, silentGoogleAttemptDone=false;
+function googleTokenValid(){ return !!driveToken&&Date.now()<driveTokenExpiresAt-30000; }
+function googleNeedsReconnectNow(){
+  var st=state.settings;
+  return !!((st.calendarConnected||st.driveConnected)&&st.driveClientId&&!googleTokenValid()&&silentGoogleAttemptDone);
+}
 function loadGis(cb){
   if(window.google&&google.accounts&&google.accounts.oauth2){ cb(true); return; }
   var sc=document.createElement("script");
@@ -913,34 +1071,68 @@ function loadGis(cb){
 }
 function requestDriveToken(interactive,onOk,onErr){
   var clientId=state.settings.driveClientId.trim();
-  if(!clientId){ onErr("Falta o Client ID do Google. Cole o código em Configurações → Backup no Google Drive e salve."); return; }
+  if(!clientId){ onErr("Falta a configuração única do Google (área avançada em Ajustes, para o Paulo)."); return; }
   loadGis(function(ok){
     if(!ok){ onErr("Não consegui carregar o login do Google. Confira a internet e tente de novo."); return; }
     try{
       driveTokenClient=google.accounts.oauth2.initTokenClient({
         client_id:clientId,
-        scope:"https://www.googleapis.com/auth/drive.file",
+        scope:"https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events",
         callback:function(resp){
           if(resp&&resp.access_token){
             driveToken=resp.access_token;
-            state.settings.driveConnected=true; save(false);
+            driveTokenExpiresAt=Date.now()+((Number(resp.expires_in)||3600)*1000);
+            var scopes=String(resp.scope||"");
+            state.settings.driveConnected=!scopes||scopes.indexOf("drive.file")>=0;
+            state.settings.calendarConnected=!scopes||scopes.indexOf("calendar.events")>=0;
+            state.settings.googleNeedsReconnect=false;
+            silentGoogleAttemptDone=true;
+            save(false);
             onOk(driveToken);
           } else onErr("O Google não autorizou agora. Tente conectar de novo.");
         },
-        error_callback:function(){ onErr("A autorização do Google foi cancelada ou bloqueada. Toque em conectar para tentar de novo."); }
+        error_callback:function(err){
+          silentGoogleAttemptDone=true;
+          onErr("A autorização do Google foi cancelada ou bloqueada"+(err&&err.type?(" ("+err.type+")"):"")+". Toque em conectar para tentar de novo.");
+        }
       });
       driveTokenClient.requestAccessToken({prompt:interactive?"consent":""});
-    }catch(e){ onErr("O Google bloqueou a conexão neste endereço. O backup por arquivo continua funcionando."); }
+    }catch(e){ silentGoogleAttemptDone=true; onErr("O Google bloqueou a conexão neste endereço. O app continua funcionando; a agenda automática entra quando conectar pelo link instalado."); }
   });
 }
-function driveFetch(url,options){
+function connectGoogleFlow(){
+  var cidEl=document.getElementById("driveClientId");
+  if(cidEl&&cidEl.value.trim()){ state.settings.driveClientId=cidEl.value.trim(); save(false); }
+  if(!state.settings.driveClientId.trim()){
+    toast("Falta a configuração única do Paulo em Ajustes → área avançada.");
+    view="mais"; sub="config"; render();
+    return;
+  }
+  toast("Abrindo o Google para conectar uma única vez…");
+  requestDriveToken(true,function(){
+    toast("Google conectado. Agenda e backup agora são automáticos.");
+    syncCalendarNow().then(function(){ maybeBackupAfterConnect(); renderKeepScroll(); });
+  },function(msg){ toast(msg); renderKeepScroll(); });
+}
+function maybeBackupAfterConnect(){
+  if(state.settings.driveConnected&&backupDueRaw()) driveBackupFlow(false,true);
+}
+function googleApiFetch(url,options){
   options=options||{}; options.headers=Object.assign({},options.headers||{},{"Authorization":"Bearer "+driveToken});
   return fetch(url,options).then(function(r){
-    if(r.status===401){ driveToken=""; throw new Error("auth"); }
-    if(!r.ok) throw new Error("drive-"+r.status);
+    if(r.status===401){ driveToken=""; driveTokenExpiresAt=0; var e401=new Error("auth"); e401.status=401; throw e401; }
+    if(r.status===404||r.status===410){ var e404=new Error("not-found"); e404.status=r.status; throw e404; }
+    if(!r.ok){
+      return r.json().catch(function(){return {};}).then(function(data){
+        var msg=(data&&data.error&&(data.error.message||data.error.status))||("HTTP "+r.status);
+        var err=new Error(msg); err.status=r.status; throw err;
+      });
+    }
+    if(r.status===204) return {};
     return r.json().catch(function(){return {};});
   });
 }
+function driveFetch(url,options){ return googleApiFetch(url,options); }
 function ensureDriveFolder(){
   if(state.settings.driveFolderId) return Promise.resolve(state.settings.driveFolderId);
   var q=encodeURIComponent("name='Atendimentos Luana (backup)' and mimeType='application/vnd.google-apps.folder' and trashed=false");
@@ -977,37 +1169,227 @@ function uploadBackupToDrive(){
 function driveBackupFlow(interactive,silent){
   var run=function(){
     uploadBackupToDrive().then(function(){
-      toast(silent?"Backup semanal enviado ao seu Google Drive.":"Backup enviado ao seu Google Drive.");
-      render();
+      toast(silent?"Backup enviado sozinho ao seu Google Drive.":"Backup enviado ao seu Google Drive.");
+      renderKeepScroll();
     }).catch(function(err){
       if(err&&err.message==="auth"){
-        state.settings.driveConnected=false; save(false);
-        toast("A autorização do Drive expirou. Toque em reconectar — seus dados estão intactos.");
-        if(view==="mais") render();
-      } else if(!silent) toast("Não consegui enviar ao Drive agora. Tente de novo ou use o backup por arquivo.");
+        state.settings.googleNeedsReconnect=true; silentGoogleAttemptDone=true; save(false);
+        if(!silent) toast("A autorização do Google venceu. Toque em reconectar — seus dados estão intactos.");
+        renderKeepScroll();
+      } else if(!silent) toast("Não consegui enviar ao Drive agora: "+((err&&err.message)||err)+". Tento de novo na próxima abertura.");
     });
   };
-  if(driveToken){ run(); return; }
-  requestDriveToken(interactive,run,function(msg){ if(!silent) toast(msg); else if(view==="mais") render(); });
+  if(googleTokenValid()){ run(); return; }
+  requestDriveToken(interactive,run,function(msg){ if(!silent) toast(msg); renderKeepScroll(); });
 }
+/* Ao abrir: tenta reconectar sozinho (sem toque), sincroniza a agenda e
+   envia o backup se venceu. Se o Google exigir toque, o banner de um toque
+   aparece e a sincronização pendente roda logo depois da reconexão. */
 function maybeAutoDriveBackup(){
-  var s=state.settings;
-  if(!s.driveConnected||!s.driveClientId||!state.patients.length) return;
-  var last=s.lastDriveBackupAt?new Date(s.lastDriveBackupAt).getTime():0;
-  if(Date.now()-last>7*86400000) setTimeout(function(){ driveBackupFlow(false,true); },1200);
+  var st=state.settings;
+  if(!st.driveClientId||(!st.driveConnected&&!st.calendarConnected)) return;
+  if(googleTokenValid()){ syncCalendarNow(); maybeBackupAfterConnect(); return; }
+  setTimeout(function(){
+    if(googleTokenValid()) return;
+    requestDriveToken(false,function(){
+      syncCalendarNow().then(function(){ maybeBackupAfterConnect(); renderKeepScroll(); });
+    },function(){
+      state.settings.googleNeedsReconnect=true; save(false); renderKeepScroll();
+    });
+  },900);
+}
+
+/* ---------- Google Agenda: sincronização automática ---------- */
+/* Conecta uma vez; depois, ao abrir e a cada alteração, os eventos das
+   sessões futuras são criados/atualizados/apagados sozinhos, com alarmes de
+   1 dia e 2 horas. IDs guardados por sessão + propriedade privada com o ID
+   da sessão evitam duplicar. Só nome, "Atendimento online", horário e link
+   de vídeo — nota clínica nunca entra. */
+var calendarSyncInFlight=false, calendarSyncQueued=false, calendarSyncTimer=null;
+function queueCalendarDelete(session){
+  if(session&&session.calendarEventId){
+    if(state.settings.calendarDeleteQueue.indexOf(session.calendarEventId)<0)
+      state.settings.calendarDeleteQueue.push(session.calendarEventId);
+    session.calendarEventId=""; session.calendarHash="";
+  }
+}
+function calendarEventBody(session,patient){
+  var parts=session.time.split(":");
+  var d=parseKey(session.date);
+  var start=new Date(d.getFullYear(),d.getMonth(),d.getDate(),+parts[0]||0,+parts[1]||0);
+  var end=new Date(start.getTime()+((Number(session.duration)||50)*60000));
+  function localIso(x){
+    return x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(x.getDate())+"T"+
+      pad(x.getHours())+":"+pad(x.getMinutes())+":00";
+  }
+  var link=patient.video||state.settings.videoLink||"";
+  return {
+    summary:"Atendimento online — "+patient.name,
+    description:"Atendimento online"+(link?("\nLink da videochamada: "+link):""),
+    location:link||"Atendimento online",
+    start:{dateTime:localIso(start),timeZone:"America/Sao_Paulo"},
+    end:{dateTime:localIso(end),timeZone:"America/Sao_Paulo"},
+    reminders:{useDefault:false,overrides:[
+      {method:"popup",minutes:1440},
+      {method:"popup",minutes:120}
+    ]},
+    extendedProperties:{private:{app:"atendimentos-luana",sessionId:session.id}}
+  };
+}
+function calendarHashOf(body){ return simpleHash(JSON.stringify(body)); }
+function sessionsToSync(){
+  var now=Date.now();
+  return state.sessions.filter(function(sess){
+    if(sess.status!=="agendada") return false;
+    var p=patientById(sess.patientId);
+    if(!p||p.status!=="ativo") return false;
+    var parts=sess.time.split(":"), d=parseKey(sess.date);
+    var start=new Date(d.getFullYear(),d.getMonth(),d.getDate(),+parts[0]||0,+parts[1]||0);
+    return start.getTime()>now-3600000;
+  }).sort(sortSessions);
+}
+function hasPendingCalendarSync(){
+  if(state.settings.calendarDeleteQueue.length) return true;
+  return sessionsToSync().some(function(sess){
+    var p=patientById(sess.patientId); if(!p) return false;
+    return !sess.calendarEventId||sess.calendarHash!==calendarHashOf(calendarEventBody(sess,p));
+  })||state.sessions.some(function(sess){
+    return sess.calendarEventId&&sess.status!=="agendada"&&sess.date>=todayKey();
+  });
+}
+function scheduleCalendarSync(){
+  if(!state.settings.calendarConnected) return;
+  clearTimeout(calendarSyncTimer);
+  calendarSyncTimer=setTimeout(function(){
+    if(googleTokenValid()) syncCalendarNow();
+    /* sem token válido: fica pendente e sincroniza ao reconectar/abrir */
+  },700);
+}
+function findExistingCalendarEvent(sessionId){
+  var q="privateExtendedProperty="+encodeURIComponent("sessionId="+sessionId)+
+    "&showDeleted=false&maxResults=5&fields=items(id,status)";
+  return googleApiFetch("https://www.googleapis.com/calendar/v3/calendars/primary/events?"+q)
+    .then(function(res){
+      var items=(res&&res.items)||[];
+      var alive=items.filter(function(it){return it.status!=="cancelled";});
+      return alive.length?alive[0].id:"";
+    }).catch(function(){ return ""; });
+}
+function deleteCalendarEvent(eventId){
+  return googleApiFetch("https://www.googleapis.com/calendar/v3/calendars/primary/events/"+
+    encodeURIComponent(eventId),{method:"DELETE"})
+    .catch(function(err){
+      if(err&&(err.status===404||err.status===410)) return {};
+      throw err;
+    });
+}
+function syncCalendarNow(){
+  var st=state.settings;
+  if(!st.calendarConnected||!st.driveClientId) return Promise.resolve({ok:false,reason:"not-connected"});
+  if(!googleTokenValid()) return Promise.resolve({ok:false,reason:"no-token"});
+  if(calendarSyncInFlight){ calendarSyncQueued=true; return Promise.resolve({ok:false,reason:"queued"}); }
+  calendarSyncInFlight=true;
+  var changed=false;
+  function persist(){
+    suppressAutoSync=true; save(false); suppressAutoSync=false;
+  }
+  var work=(async function(){
+    /* apaga eventos de sessões canceladas/falta/realizadas/excluídas */
+    var queue=st.calendarDeleteQueue.slice();
+    for(var i=0;i<queue.length;i++){
+      await deleteCalendarEvent(queue[i]);
+      st.calendarDeleteQueue=st.calendarDeleteQueue.filter(function(id){return id!==queue[i];});
+      changed=true; persist();
+    }
+    var stale=state.sessions.filter(function(sess){
+      return sess.calendarEventId&&sess.status!=="agendada"&&sess.date>=todayKey();
+    });
+    for(var j=0;j<stale.length;j++){
+      await deleteCalendarEvent(stale[j].calendarEventId);
+      stale[j].calendarEventId=""; stale[j].calendarHash=""; changed=true; persist();
+    }
+    var list=sessionsToSync();
+    for(var k=0;k<list.length;k++){
+      var sess=list[k], patient=patientById(sess.patientId);
+      if(!patient) continue;
+      var body=calendarEventBody(sess,patient);
+      var hash=calendarHashOf(body);
+      if(sess.calendarEventId&&sess.calendarHash===hash) continue;
+      if(sess.calendarEventId){
+        try{
+          await googleApiFetch("https://www.googleapis.com/calendar/v3/calendars/primary/events/"+
+            encodeURIComponent(sess.calendarEventId),
+            {method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+          sess.calendarHash=hash; changed=true; persist(); continue;
+        }catch(err){
+          if(err&&(err.status===404||err.status===410)){ sess.calendarEventId=""; sess.calendarHash=""; }
+          else throw err;
+        }
+      }
+      if(!sess.calendarEventId){
+        var existingId=await findExistingCalendarEvent(sess.id);
+        if(existingId){
+          sess.calendarEventId=existingId;
+          await googleApiFetch("https://www.googleapis.com/calendar/v3/calendars/primary/events/"+
+            encodeURIComponent(existingId),
+            {method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+          sess.calendarHash=hash; changed=true; persist(); continue;
+        }
+        var created=await googleApiFetch("https://www.googleapis.com/calendar/v3/calendars/primary/events",
+          {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+        if(created&&created.id){ sess.calendarEventId=created.id; sess.calendarHash=hash; changed=true; persist(); }
+      }
+    }
+    st.lastCalendarSyncAt=new Date().toISOString();
+    st.calendarSyncError="";
+    st.googleNeedsReconnect=false;
+    persist();
+    return {ok:true,changed:changed};
+  })();
+  return work.catch(function(err){
+    var msg=(err&&err.message)||String(err);
+    if(err&&err.status===401){
+      st.googleNeedsReconnect=true; silentGoogleAttemptDone=true;
+      st.calendarSyncError="autorização do Google vencida — toque em reconectar";
+    } else if(err&&err.status===403){
+      st.calendarSyncError="o Google recusou (403): "+msg+" — confira se a Google Calendar API está ativada no projeto (área avançada em Ajustes)";
+    } else {
+      st.calendarSyncError=msg;
+    }
+    persist();
+    return {ok:false,error:st.calendarSyncError};
+  }).then(function(result){
+    calendarSyncInFlight=false;
+    if(view==="hoje"||(view==="mais"&&(sub==="lembretes"||sub==="config"))) renderKeepScroll();
+    if(calendarSyncQueued){ calendarSyncQueued=false; return syncCalendarNow(); }
+    return result;
+  });
 }
 
 /* ---------- notificações ---------- */
 /* No Android, `new Notification()` é recusado pelo Chrome: quem entrega é o
-   service worker (registration.showNotification). Por isso ele é o caminho
-   principal aqui, e o construtor é só reserva para navegadores de computador.
-   Sem servidor de push, isto só dispara com o app aberto ou recém-usado;
-   o caminho que avisa com o app fechado é a agenda do celular (.ics). */
-var notifFeedback="", notifFeedbackKind="info", swRegistrationState="checking";
+   service worker (registration.showNotification), e só depois que ele está
+   ATIVO — registrar não basta. Por isso aqui: registra a partir do próprio
+   app publicado (sw.js ao lado do index.html, escopo = pasta do app), aguarda
+   navigator.serviceWorker.ready/ativação, dispara SEM ícone customizado
+   (icon.svg quebra em alguns Android), com tag única por teste (tag repetida
+   só substitui em silêncio na cortina) e CONFERE na cortina com
+   getNotifications antes de dizer que funcionou. Sem servidor de push, isto
+   só dispara com o app aberto ou recém-usado; quem avisa com o app fechado é
+   a agenda do Google sincronizada automaticamente (ou o .ics alternativo). */
+var notifFeedback="", notifFeedbackKind="info";
+var icsFeedback="", icsFeedbackKind="info";
+var swDiag={state:"checking",registered:false,scope:"",installing:false,waiting:false,
+  active:false,controller:false,error:"",reason:"",trayCount:null,checkedAt:""};
+var swRegisterPromise=null, swRegistration=null, swDiagSignature="";
+var lastNotifTest=null;
+try{ lastNotifTest=JSON.parse(localStorage.getItem("atendimentosLuana.lastNotifTest")||"null"); }catch(e){}
+function errText(e){ return e?((e.name?e.name+": ":"")+((e.message)||String(e))):""; }
+function isAndroid(){ return /Android/i.test(navigator.userAgent||""); }
 function notificationStateInfo(){
   if(!("Notification" in window)) return {state:"unsupported",
     title:"Este navegador não suporta notificações",
-    text:"Aqui dentro não há como avisar. Use os lembretes da agenda do celular, abaixo, que funcionam mesmo assim."};
+    text:"Aqui dentro não há como avisar. Conecte a agenda do Google acima: ela avisa mesmo assim."};
   if(Notification.permission==="granted") return {state:"granted",
     title:"Notificações permitidas",
     text:"O celular autorizou este app a avisar. Toque no teste abaixo para confirmar que o aviso aparece de verdade."};
@@ -1024,6 +1406,14 @@ function isStandaloneApp(){
       window.navigator.standalone===true;
   }catch(e){ return false; }
 }
+function displayModeText(){
+  if(isStandaloneApp()) return "standalone (instalado)";
+  try{
+    if(window.matchMedia("(display-mode: minimal-ui)").matches) return "minimal-ui";
+    if(window.matchMedia("(display-mode: fullscreen)").matches) return "fullscreen";
+  }catch(e){}
+  return "browser (aba do navegador)";
+}
 function isInsideAnotherApp(){
   try{ return window.self!==window.top; }catch(e){ return true; }
 }
@@ -1033,87 +1423,262 @@ function openingModeText(){
   if(location.protocol==="file:") return "como arquivo aberto no navegador — instale pelo link e abra pelo ícone";
   return "pelo navegador — depois de instalar, abra pelo ícone na tela inicial";
 }
-function swStateText(){
-  if(!("serviceWorker" in navigator)) return "não suportado neste navegador";
-  if(swRegistrationState==="ready") return "pronto";
-  if(swRegistrationState==="checking") return "verificando…";
-  if(isInsideAnotherApp()) return "não registrado aqui dentro — ele entra em ação no app instalado pelo link";
-  return "não registrado neste endereço — abra o app instalado pelo link (com o sw.js ao lado do index.html)";
+/* Pasta do app como caminho relativo: funciona em
+   .../atendimentos-luana/, .../atendimentos-luana/index.html e até sem a
+   barra final, sem depender de snippet injetado por fora. */
+function appBaseUrl(){
+  var path=location.pathname||"/";
+  if(/\.html?$/i.test(path)||path.charAt(path.length-1)==="/") return "./";
+  return path.split("/").pop()+"/";
+}
+function swBlockReason(){
+  if(!("serviceWorker" in navigator)) return "este navegador não suporta service worker";
+  if(isInsideAnotherApp()) return "aberto dentro de outro app (aqui o service worker não registra; no app instalado pelo link, registra)";
+  if(!/^https?:$/.test(location.protocol)) return "aberto como arquivo local ("+location.protocol+") — service worker só existe no app publicado/instalado pelo link";
+  if(!window.isSecureContext) return "endereço não seguro (precisa ser https)";
+  return "";
+}
+function updateSwDiag(reg){
+  swDiag.controller=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);
+  if(reg){
+    swRegistration=reg;
+    swDiag.registered=true;
+    swDiag.scope=reg.scope||"";
+    swDiag.installing=!!reg.installing;
+    swDiag.waiting=!!reg.waiting;
+    swDiag.active=!!reg.active;
+    swDiag.state=reg.active?"active":reg.installing?"installing":reg.waiting?"waiting":"registered";
+  }
+  swDiag.checkedAt=new Date().toISOString();
+  return swDiag;
+}
+function watchRegistration(reg){
+  if(!reg||reg.__luanaWatched) return;
+  try{ reg.__luanaWatched=true; }catch(e){}
+  reg.addEventListener("updatefound",function(){
+    var worker=reg.installing;
+    updateSwDiag(reg); refreshDiagIfVisible();
+    if(worker) worker.addEventListener("statechange",function(){
+      updateSwDiag(reg); refreshDiagIfVisible();
+      if(worker.state==="installed"&&navigator.serviceWorker.controller)
+        toast("Nova versão do app pronta. Feche e abra de novo para usar — seus dados ficam.");
+    });
+  });
+}
+function registerServiceWorker(force){
+  if(swRegisterPromise&&!force) return swRegisterPromise;
+  var reason=swBlockReason();
+  if(reason){
+    swDiag.state="unavailable"; swDiag.reason=reason; swDiag.registered=false;
+    swDiag.controller=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);
+    swRegisterPromise=Promise.resolve(null);
+    return swRegisterPromise;
+  }
+  swDiag.state="checking"; swDiag.reason=""; swDiag.error="";
+  var base=appBaseUrl();
+  swRegisterPromise=navigator.serviceWorker.register(base+"sw.js",{scope:base,updateViaCache:"none"})
+    .then(function(reg){
+      watchRegistration(reg); updateSwDiag(reg);
+      if(reg.update) reg.update().catch(function(){});
+      return reg;
+    }).catch(function(e){
+      swDiag.state="error"; swDiag.registered=false; swDiag.error=errText(e);
+      swDiag.reason="não consegui registrar o sw.js em "+base+"sw.js — confira se o arquivo sw.js está publicado ao lado do index.html, na mesma pasta";
+      return null;
+    });
+  return swRegisterPromise;
+}
+/* Espera o service worker ficar ATIVO (ready + statechange), com limite para
+   nunca travar a tela. Devolve a registration ativa ou null. */
+function waitForActiveWorker(reg,timeoutMs){
+  if(!reg) return Promise.resolve(null);
+  if(reg.active){ updateSwDiag(reg); return Promise.resolve(reg); }
+  return new Promise(function(resolve){
+    var done=false;
+    var finish=function(value){ if(!done){ done=true; resolve(value); } };
+    var timer=setTimeout(function(){ updateSwDiag(reg); finish(reg.active?reg:null); },timeoutMs||9000);
+    var check=function(){
+      updateSwDiag(reg);
+      if(reg.active){ clearTimeout(timer); finish(reg); }
+    };
+    [reg.installing,reg.waiting].forEach(function(worker){
+      if(worker) worker.addEventListener("statechange",function(){
+        check();
+        if(worker.state==="redundant"){
+          clearTimeout(timer);
+          swDiag.state="error";
+          swDiag.error="o service worker foi descartado (redundant) durante a instalação — geralmente erro dentro do sw.js (ex.: cache de arquivo que não existe)";
+          finish(null);
+        }
+      });
+    });
+    if(navigator.serviceWorker.ready){
+      navigator.serviceWorker.ready.then(function(readyReg){
+        updateSwDiag(readyReg||reg);
+        if((readyReg&&readyReg.active)||reg.active){ clearTimeout(timer); finish(readyReg||reg); }
+      }).catch(function(){});
+    }
+    check();
+  });
+}
+function ensureServiceWorkerReady(){
+  return registerServiceWorker().then(function(reg){
+    if(!reg) return null;
+    return waitForActiveWorker(reg,9000);
+  });
+}
+function needsControllerReload(){
+  return !!(swDiag.registered&&swDiag.active&&!swDiag.controller&&!swBlockReason()&&
+    swDiag.scope&&location.pathname.indexOf(new URL(swDiag.scope).pathname)===0);
+}
+function refreshDiagIfVisible(){
+  if(view!=="mais"||sub!=="lembretes") return;
+  var sig=JSON.stringify([swDiag.state,swDiag.active,swDiag.controller,swDiag.waiting,
+    swDiag.installing,swDiag.trayCount,swDiag.error,
+    ("Notification" in window)?Notification.permission:"",isStandaloneApp(),
+    lastNotifTest?lastNotifTest.at:""]);
+  if(sig===swDiagSignature) return;
+  swDiagSignature=sig;
+  renderKeepScroll();
+}
+function refreshSwState(){
+  return ensureServiceWorkerReady().then(function(reg){
+    updateSwDiag(reg||swRegistration);
+    if(reg&&reg.getNotifications){
+      return reg.getNotifications().then(function(list){
+        swDiag.trayCount=list.length; refreshDiagIfVisible();
+      }).catch(function(){ refreshDiagIfVisible(); });
+    }
+    refreshDiagIfVisible();
+  }).catch(function(){ refreshDiagIfVisible(); });
+}
+/* Primeira abertura: service worker ativo mas ainda sem controlar a página.
+   Recarrega UMA vez por sessão, sem perder dados (tudo fica no aparelho). */
+function initServiceWorker(){
+  if("serviceWorker" in navigator){
+    navigator.serviceWorker.addEventListener("controllerchange",function(){
+      swDiag.controller=true; refreshDiagIfVisible();
+    });
+  }
+  ensureServiceWorkerReady().then(function(reg){
+    updateSwDiag(reg||swRegistration);
+    if(reg&&needsControllerReload()){
+      var flag="atendimentosLuana.swReloaded";
+      var already=false;
+      try{ already=sessionStorage.getItem(flag)==="1"; if(!already) sessionStorage.setItem(flag,"1"); }catch(e){}
+      if(!already&&!document.hidden){ location.reload(); return; }
+    }
+    refreshDiagIfVisible();
+  }).catch(function(){});
 }
 function setNotifFeedback(msg,kind){
   notifFeedback=msg; notifFeedbackKind=kind||"info";
   var el=document.getElementById("notifFeedback");
   if(el){ el.textContent=msg; el.className="feedback show "+notifFeedbackKind; }
 }
+function setIcsFeedback(msg,kind){
+  icsFeedback=msg; icsFeedbackKind=kind||"info";
+  var el=document.getElementById("icsFeedback");
+  if(el){ el.textContent=msg; el.className="feedback show "+icsFeedbackKind; }
+}
 function renderKeepScroll(){
   var y=window.scrollY||0;
   render();
   window.scrollTo(0,y);
 }
-function registerServiceWorker(){
-  if(!("serviceWorker" in navigator)){ swRegistrationState="unsupported"; return Promise.resolve(null); }
-  /* Só no app aberto pelo link/instalado: dentro de outro app ou como arquivo
-     local não há sw.js ao lado para registrar, e tentar só gera erro. */
-  if(isInsideAnotherApp()||!/^https?:$/.test(location.protocol)){
-    swRegistrationState="unavailable";
-    return navigator.serviceWorker.getRegistration().then(function(reg){
-      if(reg) swRegistrationState="ready";
-      return reg||null;
-    }).catch(function(){ return null; });
+function diagRow(k,v){ return '<div class="diagrow"><span class="k">'+esc(k)+'</span><span class="v">'+esc(v)+'</span></div>'; }
+function notificationDiagHtml(){
+  var perm=("Notification" in window)?Notification.permission:"não suportado";
+  var permText={granted:"concedida (granted)",denied:"bloqueada (denied)",default:"ainda não pedida (default)"}[perm]||perm;
+  var swText=!swDiag.registered?(swDiag.state==="checking"?"verificando…":"não registrado"):
+    swDiag.active?"registrado e ativo":swDiag.installing?"registrado, instalando…":
+    swDiag.waiting?"registrado, aguardando ativação":"registrado, sem trabalhador ativo";
+  var html='<div class="diagbox" aria-label="Diagnóstico de notificação">'+
+    diagRow("Permissão de notificação",permText)+
+    diagRow("Instalado (ícone na tela inicial)",isStandaloneApp()?"sim":"não")+
+    diagRow("Modo de abertura",displayModeText())+
+    diagRow("Como está aberto",openingModeText())+
+    diagRow("Service worker",swText)+
+    diagRow("Controlando esta página",swDiag.controller?"sim":"não")+
+    (swDiag.scope?diagRow("Escopo do service worker",swDiag.scope):"")+
+    diagRow("Notificações na cortina agora",swDiag.trayCount==null?"—":String(swDiag.trayCount));
+  if(swDiag.reason) html+=diagRow("Por que não registrou",swDiag.reason);
+  if(swDiag.error) html+=diagRow("Erro do service worker",swDiag.error);
+  if(lastNotifTest){
+    html+=diagRow("Último teste",new Date(lastNotifTest.at).toLocaleString("pt-BR")+" — "+
+      (lastNotifTest.ok?("confirmado na cortina via "+lastNotifTest.via):"não confirmado"));
+    if(lastNotifTest.error) html+=diagRow("Erro do último teste",lastNotifTest.error);
   }
-  return navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(reg){
-    swRegistrationState="ready";
-    if(reg&&reg.update) reg.update().catch(function(){});
-    return reg;
-  }).catch(function(){
-    /* Sem sw.js ao lado (arquivo único): segue sem, e a tela diz isso. */
-    return navigator.serviceWorker.getRegistration().then(function(reg){
-      swRegistrationState=reg?"ready":"unavailable";
-      return reg||null;
-    }).catch(function(){ swRegistrationState="unavailable"; return null; });
-  });
+  html+='</div><p class="small muted">Diagnóstico para conferir com o Paulo, se precisar. '+
+    'A notificação de teste vai sem ícone personalizado de propósito: ícone em SVG quebra em alguns Android.</p>';
+  return html;
 }
-function refreshSwState(){
-  registerServiceWorker().then(function(){
-    if(view==="mais"&&sub==="lembretes") renderKeepScroll();
-  });
+function recordNotifTest(result){
+  lastNotifTest={at:new Date().toISOString(),ok:!!result.ok,via:result.via||"",
+    error:result.error||"",
+    permission:("Notification" in window)?Notification.permission:"unsupported",
+    standalone:isStandaloneApp(),controller:swDiag.controller,active:swDiag.active};
+  try{ localStorage.setItem("atendimentosLuana.lastNotifTest",JSON.stringify(lastNotifTest)); }catch(e){}
 }
-function sendNotification(title,body,tag){
+function sendNotification(title,body,tag,opts){
+  opts=opts||{};
   if(!("Notification" in window))
-    return Promise.resolve({ok:false,error:"Este navegador não suporta notificações."});
+    return Promise.resolve({ok:false,error:"Este navegador não suporta notificações (Notification não existe aqui)."});
   if(Notification.permission!=="granted")
     return Promise.resolve({ok:false,error:"A permissão de notificação não está concedida (estado atual: "+
-      (Notification.permission==="denied"?"bloqueada":"ainda não pedida")+")."});
-  var options={body:body,tag:tag||"atendimentos-luana",renotify:true};
+      Notification.permission+")."});
+  /* Sem icon/badge/image: ícone customizado (principalmente SVG) faz alguns
+     Android recusarem ou engolirem a notificação. */
+  var options={body:body,tag:tag||"atendimentos-luana",renotify:!!opts.renotify,silent:false};
   var viaConstructor=function(swError){
+    if(isAndroid()){
+      return {ok:false,error:"No Android quem entrega é o service worker, e ele não entregou"+
+        (swError?(" — erro exato: "+swError):"")+
+        ". Confira o diagnóstico e a lista de correção nesta tela."};
+    }
     try{
       new Notification(title,options);
-      return {ok:true,via:"navegador"};
+      return {ok:true,via:"navegador",verified:false};
     }catch(e){
-      return {ok:false,error:"O celular recusou a notificação"+
+      return {ok:false,error:"O sistema recusou a notificação"+
         (swError?(" pelo service worker ("+swError+")"):"")+
-        " e também pelo navegador ("+((e&&e.message)||e)+"). "+
-        "Confira a lista de correção no fim desta tela — geralmente é permissão, bateria ou Não Perturbe."};
+        " e também pelo navegador ("+errText(e)+")."};
     }
   };
-  if(!("serviceWorker" in navigator)) return Promise.resolve(viaConstructor(""));
-  return registerServiceWorker().then(function(reg){
-    if(reg&&reg.showNotification){
-      return reg.showNotification(title,options).then(function(){
-        return {ok:true,via:"service worker"};
-      }).catch(function(e){
-        return viaConstructor((e&&e.message)||String(e));
-      });
+  if(!("serviceWorker" in navigator)) return Promise.resolve(viaConstructor("service worker não suportado"));
+  return ensureServiceWorkerReady().then(function(reg){
+    updateSwDiag(reg||swRegistration);
+    if(!reg||!reg.active){
+      var why=swDiag.error||swDiag.reason||
+        ("service worker registrado mas sem trabalhador ativo (estado: "+swDiag.state+")");
+      return viaConstructor(why);
     }
-    return viaConstructor("service worker não registrado neste endereço");
+    return reg.showNotification(title,options).then(function(){
+      /* Confere na cortina: showNotification resolver não é prova de entrega. */
+      if(!reg.getNotifications) return {ok:true,via:"service worker",verified:false};
+      return new Promise(function(resolve){ setTimeout(resolve,500); }).then(function(){
+        return reg.getNotifications({tag:options.tag});
+      }).then(function(list){
+        swDiag.trayCount=null;
+        if(list&&list.length) return {ok:true,via:"service worker",verified:true};
+        return {ok:false,via:"service worker",unconfirmed:true,
+          error:"o service worker disparou, mas o Android não manteve a notificação na cortina. "+
+          "Isso acontece quando as notificações do aplicativo/canal estão desligadas ou silenciadas nas configurações do Android, "+
+          "com Não Perturbe/modo foco ligado, ou com o app em economia de bateria. Siga a lista de correção nesta tela e teste de novo."};
+      }).catch(function(e){
+        return {ok:true,via:"service worker",verified:false,verifyError:errText(e)};
+      });
+    }).catch(function(e){
+      return viaConstructor(errText(e));
+    });
   }).catch(function(e){
-    return viaConstructor((e&&e.message)||String(e));
+    return viaConstructor(errText(e));
   });
 }
 function notify(title,body,tag){ return sendNotification(title,body,tag); }
 function requestNotificationPermission(after){
   if(!("Notification" in window)){
-    setNotifFeedback("Este navegador não suporta notificações. Use os lembretes da agenda do celular, abaixo — eles avisam mesmo assim.","err");
+    setNotifFeedback("Este navegador não suporta notificações. Conecte a agenda do Google acima — ela avisa mesmo assim.","err");
     if(after) after(false);
     return;
   }
@@ -1132,30 +1697,34 @@ function requestNotificationPermission(after){
   var done=function(result){
     if(doneCalled) return; doneCalled=true;
     var granted=result==="granted";
-    renderKeepScroll();
+    swDiagSignature=""; renderKeepScroll();
     setNotifFeedback(granted?
       "Permissão concedida. Agora toque em “Enviar notificação de teste agora” para confirmar que o aviso aparece.":
-      "Permissão não concedida. Sem ela este app não avisa — mas os lembretes da agenda do celular, abaixo, funcionam do mesmo jeito.",
+      "Permissão não concedida. Sem ela este app não avisa — mas a agenda do Google conectada avisa do mesmo jeito.",
       granted?"ok":"err");
     if(after) after(granted);
   };
   try{
     var p=Notification.requestPermission(done);
     if(p&&typeof p.then==="function") p.then(done).catch(function(e){
-      setNotifFeedback("Não consegui pedir a permissão: "+((e&&e.message)||e)+". Tente abrir pelo ícone instalado.","err");
+      setNotifFeedback("Não consegui pedir a permissão: "+errText(e)+". Tente abrir pelo ícone instalado.","err");
       if(after) after(false);
     });
   }catch(e){
-    setNotifFeedback("Não consegui pedir a permissão: "+((e&&e.message)||e)+". Tente abrir pelo ícone instalado.","err");
+    setNotifFeedback("Não consegui pedir a permissão: "+errText(e)+". Tente abrir pelo ícone instalado.","err");
     if(after) after(false);
   }
 }
 function testNotification(){
   if(!("Notification" in window)){
-    setNotifFeedback("Este navegador não suporta notificações. Use os lembretes da agenda do celular, abaixo.","err");
+    var r0={ok:false,error:"Este navegador não suporta notificações."};
+    recordNotifTest(r0);
+    setNotifFeedback("Teste não enviado: "+r0.error+" Conecte a agenda do Google acima.","err");
     return;
   }
   if(Notification.permission==="denied"){
+    var r1={ok:false,error:"permissão bloqueada (denied)"};
+    recordNotifTest(r1); swDiagSignature=""; renderKeepScroll();
     setNotifFeedback("Teste não enviado: as notificações estão bloqueadas. Libere em Configurações → Apps → Atendimentos Luana (ou Chrome) → Notificações → Permitir e tente de novo.","err");
     return;
   }
@@ -1163,15 +1732,25 @@ function testNotification(){
     requestNotificationPermission(function(granted){ if(granted) testNotification(); });
     return;
   }
-  setNotifFeedback("Enviando a notificação de teste…","info");
+  setNotifFeedback("Registrando o service worker, aguardando ele ficar ativo e disparando o teste…","info");
+  /* Tag única: repetir a mesma tag só substitui a notificação antiga em
+     silêncio, e parece que o teste não funcionou. */
+  var tag="teste-atendimentos-luana-"+Date.now();
   sendNotification("Atendimentos Luana",
     "Funcionou! É assim que eu aviso das sessões próximas, com o app aberto ou recém-usado.",
-    "teste-atendimentos-luana").then(function(res){
-    if(res.ok){
-      setNotifFeedback("Teste disparado pelo "+res.via+". Confira a cortina de notificações do celular: se não aparecer lá, siga a lista de correção no fim desta tela (bateria e Não Perturbe são os culpados mais comuns).","ok");
-    } else {
-      setNotifFeedback("Teste não disparou. "+res.error,"err");
-    }
+    tag).then(function(res){
+    recordNotifTest(res);
+    return refreshSwState().then(function(){
+      swDiagSignature=""; renderKeepScroll();
+      if(res.ok&&res.verified){
+        setNotifFeedback("Teste confirmado: a notificação está na cortina do celular (entregue pelo "+res.via+"). Pode deslizar de cima para baixo para ver.","ok");
+      } else if(res.ok){
+        setNotifFeedback("Teste disparado pelo "+res.via+", mas não consegui confirmar na cortina"+
+          (res.verifyError?(" ("+res.verifyError+")"):"")+". Deslize a cortina do celular para conferir.","info");
+      } else {
+        setNotifFeedback("Teste não confirmado. Erro exato: "+res.error,"err");
+      }
+    });
   });
 }
 function checkSessionNotifications(){
@@ -1182,13 +1761,11 @@ function checkSessionNotifications(){
     var mins=(start-now)/60000;
     if(mins>0&&mins<=120&&!state.notified[s.id]){
       var p=patientById(s.patientId);
-      /* Marca antes de enviar para o intervalo de 1 minuto não duplicar;
-         se o envio falhar, desmarca para tentar de novo no próximo minuto. */
       state.notified[s.id]=new Date().toISOString(); save(false);
       sendNotification("Sessão às "+s.time,
         (p?p.name:"Paciente")+" — prepare o link e o ambiente.",
-        "sessao-"+s.id).then(function(res){
-        if(!res.ok){ delete state.notified[s.id]; save(false); }
+        "sessao-"+s.id,{renotify:true}).then(function(res){
+        if(!res.ok&&!res.unconfirmed){ delete state.notified[s.id]; save(false); }
       });
     }
   });
@@ -1250,13 +1827,13 @@ function buildIcs(sessions){
 function downloadIcs(){
   var sessions=upcomingSessions();
   if(!sessions.length){
-    setNotifFeedback("Ainda não há sessão futura agendada para colocar na agenda. Cadastre uma paciente com dia e horário fixos e volte aqui.","err");
+    setIcsFeedback("Ainda não há sessão futura agendada para colocar na agenda. Cadastre uma paciente com dia e horário fixos e volte aqui.","err");
     toast("Nenhuma sessão futura para exportar.");
     return;
   }
   downloadBlob(new Blob([buildIcs(sessions)],{type:"text/calendar;charset=utf-8"}),
     "lembretes-atendimentos-luana.ics");
-  setNotifFeedback("Arquivo de agenda gerado com "+sessions.length+" sessão(ões), alarmes de 1 dia e 2 horas antes. Agora abra o arquivo baixado e confirme a importação no Google Agenda.","ok");
+  setIcsFeedback("Arquivo de agenda gerado com "+sessions.length+" sessão(ões), alarmes de 1 dia e 2 horas antes. Agora abra o arquivo baixado e confirme a importação no Google Agenda.","ok");
   toast("Agenda gerada. Abra o arquivo baixado para importar.");
 }
 
@@ -1270,7 +1847,7 @@ function showWelcome(){
   '<div class="heart">'+heartSvg(42)+'</div>'+
   '<h1>Olá, Luana</h1>'+
   '<p>Este cantinho foi feito para você organizar seus atendimentos com leveza — agenda, lembretes, mensagens prontas e a sua planilha preenchida sozinha.</p>'+
-  '<p class="muted small">Funciona no seu celular, fora do Muse, e seus dados ficam só no seu aparelho.</p>'+
+  '<p class="muted small">Funciona no seu celular, fora do Muse, e seus dados ficam só no seu aparelho (e no seu Google, quando você conectar).</p>'+
   '<div class="steps"><i class="on"></i><i></i><i></i></div>'+
   '<div class="btnrow"><button class="btn" data-action="welcome-start">Começar (menos de 1 minuto)</button></div>'+
   '<div class="btnrow"><button class="btn ghost" data-action="welcome-skip">Pular tudo e configurar depois</button></div>'+
@@ -1300,12 +1877,15 @@ function showFirstPatientSuccess(patient){
   document.getElementById("overlay").innerHTML=
   '<div class="overlay"><div class="sheetbox">'+
   '<div class="welcome"><div class="heart">'+heartSvg(42)+'</div><h1 style="font-size:1.4rem">Pronto, Luana!</h1>'+
-  '<p>'+esc(patient.name)+' já está na sua agenda. Gerei as próximas 4 sessões:</p></div>'+
-  '<section class="card">'+sessions.map(function(s){
-    return '<div class="listrow"><span aria-hidden="true">○</span><div style="flex:1">'+esc(fmtDateLong(s.date))+' às '+esc(s.time)+'</div><span class="chip">'+money(s.fee)+'</span></div>';
-  }).join("")+'</section>'+
-  '<p class="small muted">Próximo passo, se quiser: enviar as boas-vindas com um toque. A mensagem já vai escrita, você só confere e envia.</p>'+
-  '<div class="btnrow">'+(first&&patient.whatsapp?'<a class="btn wa" href="'+esc(waLink(patient,fillTemplate(state.templates.boasVindas,patient,first)))+'" target="_blank" rel="noopener">Enviar boas-vindas no WhatsApp</a>':"")+'</div>'+
+  '<p>'+esc(patient.name)+' já está cadastrada.'+
+  (sessions.length?' Gerei as próximas sessões automaticamente:':' Quando você definir o dia e o horário fixo dela em Pacientes, eu gero as sessões sozinho.')+'</p></div>'+
+  (sessions.length?'<section class="card">'+sessions.map(function(s){
+    return '<div class="listrow"><span aria-hidden="true">○</span><div style="flex:1">'+esc(fmtDateLong(s.date))+' às '+esc(s.time)+'</div><span class="chip">'+feeLabel(s.fee)+'</span></div>';
+  }).join("")+'</section>':"")+
+  (first&&patient.whatsapp?
+    '<p class="small muted">Próximo passo, se quiser: enviar as boas-vindas com um toque. A mensagem já vai escrita, você só confere e envia.</p>'+
+    '<div class="btnrow"><a class="btn wa" href="'+esc(waLink(patient,fillTemplate(state.templates.boasVindas,patient,first)))+'" target="_blank" rel="noopener">Enviar boas-vindas no WhatsApp</a></div>'
+    :'<p class="small muted">Daqui em diante é automático: sessões, lembretes, mensagens prontas e planilha se organizam sozinhos. Conectar o Google em Lembretes deixa os avisos chegando mesmo com o app fechado.</p>')+
   '<div class="btnrow"><button class="btn ghost" data-action="finish-onboarding">Ir para o meu dia</button></div>'+
   '</div></div>';
 }
@@ -1350,6 +1930,7 @@ document.addEventListener("click",function(ev){
   else if(action==="delete-patient"){
     var p=patientById(id);
     confirmBox("Excluir paciente?","Isso apaga "+(p?p.name:"a paciente")+", todas as sessões e notas dela deste aparelho. Não dá para desfazer sem backup.","Excluir definitivamente",function(){
+      state.sessions.filter(function(s){return s.patientId===id;}).forEach(queueCalendarDelete);
       state.patients=state.patients.filter(function(x){return x.id!==id;});
       state.sessions=state.sessions.filter(function(s){return s.patientId!==id;});
       editingPatientId=""; save(); closeOverlay(); render(); toast("Paciente excluída.");
@@ -1369,6 +1950,7 @@ document.addEventListener("click",function(ev){
   else if(action==="set-status"){
     var s=sessionById(id); if(!s) return;
     s.status=el.getAttribute("data-status");
+    if(s.status!=="agendada") queueCalendarDelete(s);
     var pat=patientById(s.patientId); ensureUpcoming(pat); save(); render();
     toast(s.status==="falta"?"Falta registrada.":s.status==="cancelada"?"Sessão cancelada — a próxima já foi gerada.":"Sessão reaberta.");
   }
@@ -1387,6 +1969,7 @@ document.addEventListener("click",function(ev){
   else if(action==="delete-session"){
     confirmBox("Excluir sessão?","A sessão sai da agenda e da planilha. Se for do horário fixo, uma nova será gerada para manter 4 à frente.","Excluir sessão",function(){
       var sd=sessionById(id);
+      if(sd) queueCalendarDelete(sd);
       state.sessions=state.sessions.filter(function(x){return x.id!==id;});
       if(sd) ensureUpcoming(patientById(sd.patientId));
       save(); closeOverlay(); render(); toast("Sessão excluída.");
@@ -1416,6 +1999,8 @@ document.addEventListener("click",function(ev){
   else if(action==="test-notification"){ testNotification(); }
   else if(action==="request-notification-permission"){ requestNotificationPermission(); }
   else if(action==="download-ics"){ downloadIcs(); }
+  else if(action==="refresh-diagnostic"){ swRegisterPromise=null; setNotifFeedback("Atualizando diagnóstico…","info"); refreshSwState().then(function(){ swDiagSignature=""; renderKeepScroll(); setNotifFeedback("Diagnóstico atualizado.","ok"); }); }
+  else if(action==="reload-app"){ location.reload(); }
   else if(action==="set-pin"){
     var pin=document.getElementById("pinInput").value.trim();
     if(!/^\d{4,8}$/.test(pin)){ toast("O PIN precisa ter de 4 a 8 números."); return; }
@@ -1431,13 +2016,16 @@ document.addEventListener("click",function(ev){
     state.settings.driveClientId=cid; save(false);
     toast(cid?"Client ID salvo neste aparelho. Agora toque em conectar.":"Client ID apagado.");
   }
-  else if(action==="connect-drive"){
-    var cidEl=document.getElementById("driveClientId");
-    if(cidEl&&cidEl.value.trim()){ state.settings.driveClientId=cidEl.value.trim(); save(false); }
-    requestDriveToken(true,function(){
-      toast("Google Drive conectado. Já pode enviar o backup."); render();
-    },function(msg){ toast(msg); });
+  else if(action==="connect-drive"||action==="connect-google"){ connectGoogleFlow(); }
+  else if(action==="sync-calendar-now"){
+    if(!state.settings.calendarConnected){ connectGoogleFlow(); }
+    else if(!googleTokenValid()){ connectGoogleFlow(); }
+    else syncCalendarNow().then(function(res){
+      toast(res.ok?"Agenda sincronizada.":"Não sincronizou agora: "+(res.error||res.reason||"tente de novo")+". Tento sozinho na próxima abertura.");
+      renderKeepScroll();
+    });
   }
+  else if(action==="dismiss-google-prompt"){ state.settings.googlePromptDismissed=true; save(false); render(); }
   else if(action==="drive-backup-now"){ driveBackupFlow(true,false); }
   else if(action==="erase-all"){
     confirmBox("Apagar todos os dados?","Pacientes, sessões, notas e configurações somem deste aparelho. Backups já guardados fora dele continuam existindo.","Apagar tudo",function(){
@@ -1447,7 +2035,10 @@ document.addEventListener("click",function(ev){
     });
   }
   else if(action==="confirm-yes"){ var fn=pendingConfirm; pendingConfirm=null; if(fn) fn(); }
-  else if(action==="confirm-no"){ closeOverlay(); }
+  else if(action==="confirm-no"){
+    closeOverlay();
+    if(state.settings.pinHash&&!isUnlocked()) showLock();
+  }
   else if(action==="welcome-start"){ showSetup(); }
   else if(action==="welcome-skip"){
     state.settings.onboarded=true; save(false); closeOverlay(); view="hoje"; render();
@@ -1467,6 +2058,7 @@ document.addEventListener("change",function(ev){
     if(action==="toggle-done"){
       var s=sessionById(id); if(!s) return;
       s.status=el.checked?"realizada":"agendada";
+      if(el.checked) queueCalendarDelete(s);
       ensureUpcoming(patientById(s.patientId)); save(); render();
       if(el.checked) toast("Sessão realizada. A próxima já entrou na agenda.");
       return;
@@ -1504,7 +2096,26 @@ document.addEventListener("change",function(ev){
           imported.templates=Object.assign(d.templates,imported.templates||{});
           imported.checklist=imported.checklist||{}; imported.notified=imported.notified||{};
           imported.settings.onboarded=true;
+          function dedupeById(list){
+            var seen={}, out=[];
+            (list||[]).forEach(function(item){
+              if(item&&item.id&&!seen[item.id]){ seen[item.id]=true; out.push(item); }
+              else if(item&&!item.id) out.push(item);
+            });
+            return out;
+          }
+          imported.patients=dedupeById(imported.patients);
+          imported.sessions=dedupeById(imported.sessions);
+          var importedIds={};
+          imported.sessions.forEach(function(sx){ importedIds[sx.id]=sx.calendarEventId||""; });
+          var orphanQueue=(state.settings.calendarDeleteQueue||[]).slice();
+          state.sessions.forEach(function(old){
+            if(old.calendarEventId&&importedIds[old.id]!==old.calendarEventId&&
+               orphanQueue.indexOf(old.calendarEventId)<0) orphanQueue.push(old.calendarEventId);
+          });
+          imported.settings.calendarDeleteQueue=orphanQueue;
           state=imported; ensureAll(); save(); closeOverlay(); view="hoje"; sub=""; render();
+          if(state.settings.calendarConnected) maybeAutoDriveBackup();
           toast("Backup importado. Bem-vinda de volta, Luana!");
         });
       }catch(e){ toast("Esse arquivo não parece um backup válido do app."); }
@@ -1530,7 +2141,7 @@ document.addEventListener("submit",function(ev){
     var oldWeekday=p.weekday, oldTime=p.time;
     p.name=String(fd.get("name")||"").trim();
     p.whatsapp=String(fd.get("whatsapp")||"").trim();
-    p.weekday=Number(fd.get("weekday")); p.time=String(fd.get("time")||"");
+    p.weekday=fd.get("weekday")===""||fd.get("weekday")==null?"":Number(fd.get("weekday")); p.time=String(fd.get("time")||"");
     p.fee=fd.get("fee")===""||fd.get("fee")==null?"":Number(fd.get("fee"));
     p.duration=Number(fd.get("duration"))||Number(state.settings.defaultDuration)||50;
     p.email=String(fd.get("email")||"").trim();
@@ -1540,17 +2151,30 @@ document.addEventListener("submit",function(ev){
     p.video=String(fd.get("video")||"").trim();
     p.adminObs=String(fd.get("adminObs")||"").trim();
     p.clinicalNotes=String(fd.get("clinicalNotes")||"").trim();
-    if(!p.name||!p.whatsapp||!p.time){ toast("Nome, WhatsApp e horário são obrigatórios."); return; }
+    if(!p.name){ toast("O nome é a única coisa obrigatória."); return; }
     if(!existing) state.patients.push(p);
     if(p.status!=="ativo"){
+      state.sessions.filter(function(s){
+        return s.patientId===p.id&&s.status==="agendada"&&s.date>=todayKey();
+      }).forEach(queueCalendarDelete);
       state.sessions=state.sessions.filter(function(s){
         return !(s.patientId===p.id&&s.status==="agendada"&&s.date>=todayKey());
       });
     } else if(existing&&(oldWeekday!==p.weekday||oldTime!==p.time)){
+      state.sessions.filter(function(s){
+        return s.patientId===p.id&&s.type==="fixa"&&s.status==="agendada"&&s.date>=todayKey();
+      }).forEach(queueCalendarDelete);
       state.sessions=state.sessions.filter(function(s){
         return !(s.patientId===p.id&&s.type==="fixa"&&s.status==="agendada"&&s.date>=todayKey());
       });
     }
+    /* valor/duração novos valem também para as sessões futuras já geradas */
+    state.sessions.forEach(function(s){
+      if(s.patientId===p.id&&s.status==="agendada"&&s.date>=todayKey()){
+        s.fee=(p.fee!==""&&p.fee!=null)?Number(p.fee):(Number(state.settings.defaultFee)||0);
+        s.duration=Number(p.duration)||Number(state.settings.defaultDuration)||50;
+      }
+    });
     ensureUpcoming(p); save();
     editingPatientId=""; guidedFirst=false;
     if(wasGuided){
@@ -1558,13 +2182,17 @@ document.addEventListener("submit",function(ev){
       view="hoje"; render(); showFirstPatientSuccess(p);
     } else {
       view="pacientes"; render();
-      toast(existing?"Paciente atualizada.":"Paciente cadastrada — 4 sessões geradas.");
+      toast(existing?"Paciente atualizada.":(upcomingSessions(p.id).length?"Paciente cadastrada — sessões geradas automaticamente.":"Paciente cadastrada."));
     }
   }
   else if(form.id==="avulsaForm"){
     ev.preventDefault();
     var fd2=new FormData(form), pat=patientById(fd2.get("patientId"));
     if(!pat) return;
+    var dup=state.sessions.some(function(x){
+      return x.patientId===pat.id&&x.date===String(fd2.get("date"))&&x.time===String(fd2.get("time"))&&x.status!=="cancelada";
+    });
+    if(dup){ toast("Já existe uma sessão dessa paciente nesse dia e horário."); return; }
     var s=makeSession(pat,String(fd2.get("date")),String(fd2.get("time")),"avulsa");
     state.sessions.push(s); save(); render(); toast("Sessão avulsa adicionada.");
   }
@@ -1615,19 +2243,56 @@ document.addEventListener("submit",function(ev){
 });
 
 /* ---------- início ---------- */
+var lastTickDate=todayKey(), lastVisibilitySync=0;
+function pruneOldState(){
+  var cutoff=Date.now()-60*86400000;
+  Object.keys(state.notified||{}).forEach(function(k){
+    if(new Date(state.notified[k]).getTime()<cutoff) delete state.notified[k];
+  });
+  var cutoffKey=dateKey(addDays(new Date(),-60));
+  Object.keys(state.checklist||{}).forEach(function(k){
+    if(k<cutoffKey) delete state.checklist[k];
+  });
+}
+function automationTick(){
+  checkSessionNotifications();
+  var t=todayKey();
+  if(t!==lastTickDate){
+    /* virada de dia/mês com o app aberto: renova as 4 sessões, atualiza
+       planilha/financeiro para o mês novo e sincroniza — sem ela fazer nada */
+    var prevMonth=lastTickDate.slice(0,7);
+    lastTickDate=t;
+    ensureAll(); save(false);
+    if(sheetMonth===prevMonth) sheetMonth=t.slice(0,7);
+    if(financeMonth===prevMonth) financeMonth=t.slice(0,7);
+    document.getElementById("todayLabel").textContent=
+      new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
+    if(!document.querySelector("#patientForm,#settingsForm,#templatesForm")) renderKeepScroll();
+    scheduleCalendarSync();
+    maybeAutoDriveBackup();
+  }
+}
 (function init(){
   document.getElementById("todayLabel").textContent=
     new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
+  pruneOldState();
   ensureAll(); save(false);
   render();
   if(state.settings.pinHash&&!isUnlocked()) showLock();
   else if(!state.settings.onboarded) showWelcome();
   else maybeAutoDriveBackup();
-  registerServiceWorker();
+  initServiceWorker();
   checkSessionNotifications();
-  setInterval(checkSessionNotifications,60000);
+  setInterval(automationTick,60000);
   document.addEventListener("visibilitychange",function(){
-    if(!document.hidden){ refreshSwState(); checkSessionNotifications(); }
+    if(!document.hidden){
+      refreshSwState();
+      automationTick();
+      if(Date.now()-lastVisibilitySync>5*60000){
+        lastVisibilitySync=Date.now();
+        ensureAll(); save(false); scheduleCalendarSync(); maybeAutoDriveBackup();
+      }
+    }
   });
 })();
 </script>
