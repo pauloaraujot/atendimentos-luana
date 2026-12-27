@@ -1,0 +1,1 @@
+Publique esta pasta no GitHub Pages, Netlify ou Vercel. Abra o link publicado no Chrome do Android da Luana e toque em Instalar aplicativo / Adicionar à tela inicial. Os dados ficam no aparelho dela; backup pelo app.
